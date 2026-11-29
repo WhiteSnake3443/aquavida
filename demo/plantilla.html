@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-28GiJFPv4Ynt2dqRgnmFvGe/BA6tzk8+Qehp5/KGZO0=' 'sha256-FwxnifQyF8lrMXD0tC+v4TXef3zUhJekIY+XV+4dSfo=' 'sha256-G4DdnFt8nqthu0aMjwzo3p0FJ+6HyNNl9RPHz3cfIsc=' 'sha256-Eb0A0gVYB+r83qYCTvlShKlLNuK2FcfnpZiCT5nEjAk='; style-src 'sha256-9RuTVwcdxFGgMfF4fSdj+DwGViWnp0F1z5rXA0uOQRI=' 'sha256-oz8OuLP0g9Y/wWJykwuQM7A1nPO/KOq6oBZhMVIeaHI='; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>AquaVida · Demo</title>
+<style>
+/* Demo autocontenida: sin recursos externos. Colores en tokens, con modo oscuro. */
+:root {
+  --bg:#f2f6f7; --surface:#fff; --surface-2:#ecf2f4; --ink:#12262e; --ink-2:#4c636c; --line:#d5dfe2;
+  --accent:#0a7c91; --accent-ink:#fff; --accent-soft:#dcf0f4; --ok:#1b7f4e; --ok-soft:#dcf1e5;
+  --warn:#8a5300; --warn-soft:#fbedd3; --danger:#b0302c; --danger-soft:#f9e1e0;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg:#0c1a1f; --surface:#12252c; --surface-2:#183039; --ink:#e2eef1; --ink-2:#9bb3ba; --line:#24434d;
+  --accent:#3fbfd5; --accent-ink:#062027; --accent-soft:#143f49; --ok:#4cc58b; --ok-soft:#133a29;
+  --warn:#e9a640; --warn-soft:#3a2b11; --danger:#f07070; --danger-soft:#3e1b1b; color-scheme: dark; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--accent); }
+.muted { color: var(--ink-2); } .small { font-size: 13px; } .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+
+.banner { background: var(--warn-soft); color: var(--warn); font-size: 13px; text-align: center; padding: 7px max(16px, env(safe-area-inset-right, 0px)) 7px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1560px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+.intro { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.intro p { color: var(--ink-2); font-size: 14px; }
+.layout { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.leftcol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.m3d { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+.m3d iframe { display: block; width: 100%; height: 880px; border: 0; background: var(--surface); }
+.m3dmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2); background: var(--surface); }
+.label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; margin: 0 0 8px; }
+
+/* "Celular" con la app */
+.phone { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; box-shadow: 0 6px 30px rgba(16, 38, 46, .08); min-width: 0; }
+.phone-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.phone-top .brand { font-weight: 700; display: flex; align-items: center; gap: 6px; flex: 1; }
+.pill-bal { font-family: var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13.5px; }
+.tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { border: 0; background: transparent; color: var(--ink-2); padding: 7px 10px; border-radius: 8px; font: 500 13.5px var(--font); cursor: pointer; white-space: nowrap; }
+.tabs button[aria-current="page"] { background: var(--accent-soft); color: var(--ink); }
+.screen { padding: 16px; min-height: 420px; }
+
+/* Controles */
+label { display: flex; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 500; }
+label.row { flex-direction: row; align-items: center; cursor: pointer; }
+label.row input { width: auto; accent-color: var(--accent); }
+input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; width: 100%; }
+input:focus { border-color: var(--accent); outline: 2px solid var(--accent-soft); outline-offset: 0; }
+input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+.btn { font: 600 15px var(--font); border-radius: 10px; padding: 10px 16px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.block { width: 100%; }
+.btn.danger { color: var(--danger); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.choice button { font: inherit; text-align: left; border: 2px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.choice button:hover { border-color: var(--accent); }
+.choice button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.choice b { display: block; font-size: 18px; }
+.choice .price { font-family: var(--mono); color: var(--accent); font-weight: 600; }
+.choice .eco { display: block; font-size: 12.5px; color: var(--ok); }
+.acct { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; width: 100%; }
+
+.alert { border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.alert.error { background: var(--danger-soft); color: var(--danger); }
+.alert.ok { background: var(--ok-soft); color: var(--ok); }
+.alert.warn { background: var(--warn-soft); color: var(--warn); }
+.alert.info { background: var(--accent-soft); color: var(--ink); }
+.balance { font-family: var(--mono); font-size: 36px; font-weight: 500; letter-spacing: -.02em; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kpi { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.kpi span { display: block; font-size: 12px; color: var(--ink-2); }
+.kpi b { display: block; font: 500 17px var(--mono); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.list li:last-child { border-bottom: 0; }
+.amt { font-family: var(--mono); white-space: nowrap; }
+.amt.pos { color: var(--ok); }
+.bar { height: 12px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 7px; transition: width .3s ease; }
+.bar.ok i { background: var(--ok); }
+.big { font: 500 38px var(--mono); }
+.cardicon { width: 42px; height: 28px; border-radius: 5px; background: var(--ink); color: var(--surface); font: 700 10px var(--font); display: grid; place-items: center; flex: none; }
+
+/* Dispensador */
+.device { background: #0d2a36; color: #e8f7fb; border-radius: 18px; border: 8px solid #1a2226; overflow: hidden; }
+.device canvas { display: block; width: 100%; height: auto; }
+.device-foot { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 14px; font-size: 13px; color: #a9cbd4; border-top: 1px solid #1d4352; }
+.device-foot b { color: #e8f7fb; font-family: var(--mono); font-weight: 500; }
+.side-note { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.foot { margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--ink-2); }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .m3d iframe { height: 1250px; }
+}
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="banner">Demostración del prototipo: no se usa dinero ni tarjetas reales y nada sale de tu navegador.</div>
+<main class="wrap">
+  <div class="intro">
+    <svg width="38" height="42" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    <div>
+      <h1>AquaVida</h1>
+      <p>Dispensadores de agua para tu botella reutilizable · Proyecto Integrador I, Grupo #5, UCE</p>
+    </div>
+  </div>
+
+  <div class="layout">
+   <div class="leftcol">
+    <section>
+      <p class="label">Tu celular · app AquaVida</p>
+      <div class="phone">
+        <div class="phone-top">
+          <span class="brand"><svg width="18" height="20" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/></svg>AquaVida</span>
+          <span class="pill-bal" id="topBalance" hidden></span>
+          <button class="btn" type="button" id="logout" hidden>Salir</button>
+        </div>
+        <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
+          <button type="button" data-v="inicio">Inicio</button>
+          <button type="button" data-v="dispensar">Dispensar</button>
+          <button type="button" data-v="recargar">Recargar</button>
+          <button type="button" data-v="tarjetas">Tarjetas</button>
+        </nav>
+        <div class="screen" id="screen" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="device-col">
+      <p class="label">Pantalla del dispensador AV-01 · Edificio I</p>
+      <div class="device">
+        <canvas id="dev" width="640" height="480" aria-label="Pantalla táctil del dispensador"></canvas>
+        <div class="device-foot">
+          <span>Depósito <b id="dLevel">–</b></span>
+          <span>Agua <b id="dTemp">–</b></span>
+          <span>Comunidad <b id="dCom">–</b> botellas evitadas</span>
+        </div>
+      </div>
+      <p class="side-note">Cómo probarlo: entra con una cuenta de prueba, ve a <b>Dispensar</b>, toca <b>Escanear el QR</b> y elige cuánta agua quieres. El modelo 3D anima esa misma compra: bombas, lámpara UV, sensor de flujo y la botella llenándose.</p>
+    </section>
+   </div>
+
+    <section>
+      <p class="label">Modelo 3D del prototipo · conectado a esta demo</p>
+      <div class="m3d">
+        <iframe id="m3d" title="Modelo 3D animado del prototipo AquaVida" sandbox="allow-scripts"></iframe>
+        <p class="m3dmsg" id="m3dMsg">Cargando el modelo 3D…</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button" id="reset">Reiniciar la demostración</button>
+    <span>Los datos se guardan sólo en este navegador. La versión real usa un servidor con inicio de sesión cifrado y una pasarela de pago certificada.</span>
+  </div>
+</main>
+
+<script type="text/plain" id="m3d-src">__M3D__</script>
+<script>
+'use strict';
+(function () {
+  /* ---------- Utilidades (todo el texto se inserta con textContent: sin innerHTML) ---------- */
+  const $ = (s) => document.querySelector(s);
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of kids.flat()) { if (c == null || c === false) continue; n.append(c instanceof Node ? c : document.createTextNode(String(c))); }
+    return n;
+  }
+  const clear = (n) => { while (n.firstChild) n.firstChild.remove(); return n; };
+  const F2 = new Intl.NumberFormat('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const F0 = new Intl.NumberFormat('es-DO', { maximumFractionDigits: 0 });
+  const F1 = new Intl.NumberFormat('es-DO', { maximumFractionDigits: 1 });
+  const money = (c) => 'RD$' + F2.format(c / 100);
+  const money0 = (c) => 'RD$' + F0.format(c / 100);
+  const when = (ms) => new Date(ms).toLocaleString('es-DO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function botellas(ml) { const b = ml / 500; return b === 0.5 ? 'media botellita' : b === 1 ? '1 botellita' : b === 1.5 ? '1½ botellitas' : `${F1.format(b)} botellitas`; }
+  const randHex = (n) => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); };
+
+  /* ---------- Datos de la demostración ---------- */
+  const VOLS = [{ ml: 250, price: 500 }, { ml: 500, price: 800 }, { ml: 750, price: 1200 }];
+  const TEST_CARDS = [
+    { key: 'v4242', brand: 'Visa', last4: '4242', outcome: 'aprobada', desc: 'siempre aprobada' },
+    { key: 'm4444', brand: 'Mastercard', last4: '4444', outcome: 'aprobada', desc: 'siempre aprobada' },
+    { key: 'v0002', brand: 'Visa', last4: '0002', outcome: 'rechazada', desc: 'el banco la rechaza' },
+    { key: 'v9995', brand: 'Visa', last4: '9995', outcome: 'fondos', desc: 'fondos insuficientes' },
+  ];
+  const ACCOUNTS = [
+    { email: 'estudiante@aquavida.test', pw: 'Botella-Azul-58', name: 'Ana Estudiante', bal: 15000, card: 'v4242', ml: 3000, desc: 'RD$150 y una Visa guardada' },
+    { email: 'docente@aquavida.test', pw: 'Termo-Verde-73', name: 'Luis Docente', bal: 50000, card: 'm4444', ml: 0, desc: 'RD$500 y una Mastercard guardada' },
+    { email: 'saldo.bajo@aquavida.test', pw: 'Gota-Clara-41', name: 'Carla Saldo Bajo', bal: 600, card: 'v0002', ml: 0, desc: 'RD$6: no alcanza y su tarjeta es rechazada' },
+    { email: 'sin.saldo@aquavida.test', pw: 'Vaso-Nuevo-29', name: 'Pedro Nuevo', bal: 0, card: null, ml: 0, desc: 'RD$0 y sin tarjetas' },
+  ];
+  const ECO = [
+    ['¿Sabías que?', '91 %', 'del plástico en República Dominicana no se recicla.'],
+    ['Tu impacto', '1 = 1', '1 recarga de 500 mL = 1 botella menos en nuestros mares.'],
+    ['Reutiliza', '12 g', 'de plástico PET pesa cada botella que hoy no se tira.'],
+    ['Campus UCE', '79.4 %', 'de los encuestados compra al menos una botella al día.'],
+    ['Clima', '82.8 g', 'de CO₂e se evitan por cada botella que no se fabrica.'],
+  ];
+  const KEY = 'aquavida-demo-v1';
+
+  /* ---------- Contraseñas (PBKDF2 con sal; se guarda sólo el hash) ---------- */
+  async function hashPw(pw, salt) {
+    if (!crypto.subtle) return 'plain:' + pw; // navegadores muy viejos: sólo demostración
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 120000 }, key, 256);
+    return [...new Uint8Array(bits)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function samePw(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+  function pwProblem(pw, email) {
+    if (pw.length < 10) return 'La contraseña debe tener al menos 10 caracteres.';
+    const low = pw.toLowerCase();
+    if (['password', '123456', 'qwerty', 'aquavida', 'contraseña', 'estudiante'].some((c) => low.includes(c))) return 'Esa contraseña es muy común.';
+    const local = email.split('@')[0].toLowerCase();
+    if (local.length >= 4 && low.includes(local)) return 'No uses tu correo dentro de la contraseña.';
+    return null;
+  }
+
+  /* ---------- Estado guardado en este navegador ---------- */
+  let st = null;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* modo privado: sin guardar */ } }
+  async function seed() {
+    const now = Date.now(); const users = {};
+    for (const a of ACCOUNTS) {
+      const salt = randHex(16);
+      const movs = [];
+      if (a.ml) {
+        movs.push({ t: now - 6 * 864e5, kind: 'Recarga', amt: 20000, d: 'Visa •••• 4242' });
+        [750, 750, 500, 500, 250, 250].forEach((ml, i) => movs.push({ t: now - (5 - i) * 864e5, kind: 'Compra de agua', amt: -VOLS.find((v) => v.ml === ml).price, d: `${ml} mL · AV-01` }));
+      } else if (a.bal) movs.push({ t: now - 3 * 864e5, kind: a.bal >= 5000 ? 'Recarga' : 'Saldo de prueba', amt: a.bal, d: a.bal >= 5000 ? 'Mastercard •••• 4444' : 'Saldo inicial' });
+      const tc = TEST_CARDS.find((c) => c.key === a.card);
+      users[a.email] = { name: a.name, salt, hash: await hashPw(a.pw, salt), bal: a.bal, ml: a.ml, fails: 0, lockUntil: 0,
+        cards: tc ? [{ id: randHex(4), brand: tc.brand, last4: tc.last4, outcome: tc.outcome, holder: a.name }] : [], movs: movs.reverse() };
+    }
+    st = { v: 1, users, session: null, lastSeen: 0, comML: 3420000, level: 0.62 };
+    save();
+  }
+  async function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1 && s.users) { st = s; return; } } } catch { /* datos dañados: se vuelven a crear */ }
+    await seed();
+  }
+  const me = () => (st.session ? st.users[st.session] : null);
+
+  /* ---------- Dispensador simulado ---------- */
+  const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const dev = { code: '', exp: 0, reservedBy: null, job: null, done: null, temp: 14.5, comp: false, sec: 0.9, t0: performance.now() };
+  // Sistema de enfriamiento del depósito secundario (mismos valores que el modelo 3D)
+  const COOL = { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, enfriaCps: 0.45, calientaCps: 0.015 };
+  function newCode() {
+    const a = new Uint32Array(6); crypto.getRandomValues(a);
+    dev.code = [...a].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join(''); dev.exp = Date.now() + 120000; dev.reservedBy = null;
+  }
+
+  /* ---------- Pantalla de la app ---------- */
+  const screen = $('#screen');
+  let view = 'inicio';
+  let poll = null;
+  function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+  function refreshChrome() {
+    const u = me();
+    $('#tabs').hidden = !u; $('#logout').hidden = !u; $('#topBalance').hidden = !u;
+    if (u) $('#topBalance').textContent = money(u.bal);
+    document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  }
+  function go(v) {
+    stopPoll();
+    if (!me()) v = 'login';
+    view = v; clear(screen);
+    ({ login: vLogin, registro: vRegistro, inicio: vInicio, dispensar: vDispensar, recargar: vRecargar, tarjetas: vTarjetas }[v] || vInicio)();
+    refreshChrome();
+  }
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); });
+  $('#logout').addEventListener('click', () => { st.session = null; save(); go('login'); });
+
+  // Cierre de sesión por inactividad (15 min)
+  ['click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (st && st.session) { st.lastSeen = Date.now(); } }));
+  setInterval(() => { if (st && st.session && Date.now() - st.lastSeen > 15 * 60e3) { st.session = null; save(); go('login'); } }, 30000);
+
+  function vLogin() {
+    const email = el('input', { id: 'email', type: 'email', autocomplete: 'username', maxlength: 254 });
+    const pw = el('input', { id: 'pw', type: 'password', autocomplete: 'current-password', maxlength: 128 });
+    const err = el('div', { class: 'alert error', role: 'alert', hidden: true });
+    const btn = el('button', { class: 'btn primary block', type: 'submit', text: 'Entrar' });
+    const form = el('form', { class: 'stack', novalidate: true }, el('label', { for: 'email' }, 'Correo', email), el('label', { for: 'pw' }, 'Contraseña', pw), err, btn);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const key = email.value.trim().toLowerCase(); const u = st.users[key];
+      btn.disabled = true; btn.textContent = 'Verificando…';
+      try {
+        if (u && u.lockUntil > Date.now()) throw new Error('Demasiados intentos. Espera 15 minutos.');
+        const h = await hashPw(pw.value, u ? u.salt : 'x');
+        if (!u || !samePw(h, u.hash)) {
+          if (u) { u.fails++; if (u.fails >= 5) { u.lockUntil = Date.now() + 15 * 60e3; u.fails = 0; } save(); }
+          throw new Error('Correo o contraseña incorrectos.');
+        }
+        u.fails = 0; st.session = key; st.lastSeen = Date.now(); save(); pw.value = ''; go('inicio');
+      } catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Entrar'; }
+    });
+    const accts = el('div', { class: 'stack' });
+    for (const a of ACCOUNTS) {
+      accts.append(el('button', { class: 'btn', type: 'button', onclick: () => { email.value = a.email; pw.value = a.pw; btn.focus(); } },
+        el('span', { class: 'acct' }, el('b', { text: a.email }), el('span', { class: 'small muted', text: `${a.desc} · contraseña ${a.pw}` }))));
+    }
+    screen.append(el('div', { class: 'stack' },
+      el('h2', { text: 'Iniciar sesión' }), form,
+      el('p', { class: 'small muted' }, '¿No tienes cuenta? ', el('button', { class: 'link', type: 'button', text: 'Crear una cuenta', onclick: () => go('registro') })),
+      el('p', { class: 'label', text: 'Cuentas de prueba (toca una)' }), accts));
+  }
+
+  function vRegistro() {
+    const name = el('input', { id: 'rn', autocomplete: 'name', maxlength: 60 });
+    const email = el('input', { id: 're', type: 'email', autocomplete: 'email', maxlength: 254 });
+    const pw = el('input', { id: 'rp', type: 'password', autocomplete: 'new-password', maxlength: 128 });
+    const err = el('div', { class: 'alert error', role: 'alert', hidden: true });
+    const btn = el('button', { class: 'btn primary block', type: 'submit', text: 'Crear cuenta' });
+    const form = el('form', { class: 'stack', novalidate: true },
+      el('label', { for: 'rn' }, 'Nombre', name), el('label', { for: 're' }, 'Correo', email),
+      el('label', { for: 'rp' }, 'Contraseña', pw, el('span', { class: 'small muted', text: 'Mínimo 10 caracteres. Evita contraseñas comunes.' })), err, btn);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      const n = name.value.trim().replace(/\s+/g, ' '); const em = email.value.trim().toLowerCase();
+      const fail = (m) => { err.textContent = m; err.hidden = false; };
+      if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(n)) return fail('Escribe tu nombre (2 a 60 letras).');
+      if (!/^[^\s@<>"']{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(em)) return fail('Escribe un correo válido.');
+      const p = pwProblem(pw.value, em); if (p) return fail(p);
+      if (st.users[em]) return fail('No se pudo crear la cuenta con esos datos. Si ya tienes cuenta, inicia sesión.');
+      btn.disabled = true;
+      const salt = randHex(16);
+      st.users[em] = { name: n, salt, hash: await hashPw(pw.value, salt), bal: 0, ml: 0, fails: 0, lockUntil: 0, cards: [], movs: [] };
+      st.session = em; st.lastSeen = Date.now(); save(); go('inicio');
+    });
+    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Crear cuenta' }), form,
+      el('button', { class: 'link small', type: 'button', text: 'Volver a iniciar sesión', onclick: () => go('login') })));
+  }
+
+  function vInicio() {
+    const u = me();
+    const list = el('ul', { class: 'list' });
+    if (!u.movs.length) list.append(el('li', { class: 'muted', text: 'Todavía no hay movimientos.' }));
+    for (const m of u.movs.slice(0, 7)) {
+      list.append(el('li', {}, el('div', {}, el('b', { text: m.kind }), el('div', { class: 'small muted', text: `${m.d} · ${when(m.t)}` })),
+        el('span', { class: `amt ${m.amt > 0 ? 'pos' : ''}`, text: `${m.amt > 0 ? '+' : '−'}${money(Math.abs(m.amt))}` })));
+    }
+    const b = u.ml / 500;
+    screen.append(el('div', { class: 'stack' },
+      el('p', { class: 'muted small', text: `Hola, ${u.name}` }),
+      el('p', { class: 'label', text: 'Saldo disponible' }),
+      el('div', { class: 'balance', text: money(u.bal) }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', text: 'Dispensar agua', onclick: () => go('dispensar') }),
+        el('button', { class: 'btn', type: 'button', text: 'Recargar', onclick: () => go('recargar') })),
+      el('div', { class: 'kpis' },
+        el('div', { class: 'kpi' }, el('span', { text: 'Botellas evitadas' }), el('b', { text: F1.format(b) })),
+        el('div', { class: 'kpi' }, el('span', { text: 'Agua servida' }), el('b', { text: `${F1.format(u.ml / 1000)} L` })),
+        el('div', { class: 'kpi' }, el('span', { text: 'Plástico evitado' }), el('b', { text: `${F0.format(b * 12)} g` }))),
+      el('p', { class: 'label', text: 'Movimientos recientes' }), list));
+  }
+
+  function vDispensar() {
+    const u = me();
+    const input = el('input', { id: 'code', class: 'code', maxlength: 6, autocomplete: 'off', spellcheck: 'false' });
+    const err = el('div', { class: 'alert error', role: 'alert', hidden: true });
+    const btn = el('button', { class: 'btn primary block', type: 'submit', text: 'Continuar' });
+    const form = el('form', { class: 'stack', novalidate: true },
+      el('button', { class: 'btn block', type: 'button', text: 'Escanear el QR del dispensador', onclick: () => { input.value = dev.code; form.requestSubmit(); } }),
+      el('p', { class: 'small muted', text: 'o escribe el código de 6 caracteres que aparece en la pantalla:' }),
+      input, err, btn);
+    input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault(); err.hidden = true;
+      try { reserve(input.value); chooseVolume(); }
+      catch (x) { err.textContent = x.message; err.hidden = false; }
+    });
+    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Dispensar agua' }),
+      el('p', { class: 'small muted', text: '1. Vincula el dispensador · 2. Elige el volumen · 3. Coloca tu botella' }), form));
+
+    function chooseVolume() {
+      clear(screen);
+      let sel = null;
+      const pay = el('button', { class: 'btn primary block', type: 'button', disabled: true, text: 'Elige un volumen' });
+      const low = el('div', { class: 'alert warn', hidden: true }, 'Tu saldo no alcanza. ', el('button', { class: 'link', type: 'button', text: 'Recarga aquí', onclick: () => { dev.reservedBy = null; go('recargar'); } }));
+      const opts = el('div', { class: 'choice', role: 'group', 'aria-label': 'Volumen' });
+      for (const v of VOLS) {
+        const b = el('button', { type: 'button', 'aria-pressed': 'false' }, el('b', { text: `${v.ml} mL` }), el('span', { class: 'price', text: money0(v.price) }), el('span', { class: 'eco', text: `= ${botellas(v.ml)}` }));
+        b.addEventListener('click', () => {
+          sel = v; opts.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+          const ok = u.bal >= v.price; pay.disabled = !ok; pay.textContent = `Pagar ${money(v.price)} y dispensar`; low.hidden = ok;
+        });
+        opts.append(b);
+      }
+      const perr = el('div', { class: 'alert error', role: 'alert', hidden: true });
+      pay.addEventListener('click', async () => {
+        if (!sel) return;
+        pay.disabled = true; pay.textContent = 'Autorizando…';
+        await sleep(700);
+        try { buy(sel.ml); }
+        catch (x) { perr.textContent = x.message; perr.hidden = false; pay.disabled = false; pay.textContent = `Pagar ${money(sel.price)} y dispensar`; }
+      });
+      screen.append(el('div', { class: 'stack' },
+        el('div', { class: 'row between' }, el('div', {}, el('h2', { text: 'AquaVida AV-01' }), el('p', { class: 'small muted', text: 'Edificio I · vinculado' })), el('span', { class: 'pill-bal', text: money(u.bal) })),
+        el('p', { class: 'label', text: '¿Cuánta agua quieres?' }), opts, low, perr, pay,
+        el('button', { class: 'link small', type: 'button', text: 'Cancelar', onclick: () => { dev.reservedBy = null; go('dispensar'); } })));
+    }
+
+  }
+
+  // Pantalla de progreso en el celular (se abre tanto si se compró aquí como desde el modelo 3D)
+  function showDispensing(ml) {
+      stopPoll(); view = 'dispensar'; clear(screen); refreshChrome();
+      const big = el('div', { class: 'big', text: 'Faltan 100 %' }); const txt = el('p', { class: 'muted num' });
+      const fill = el('i'); const bar = el('div', { class: 'bar' }, fill);
+      const box = el('div', { class: 'stack' }, el('p', { class: 'label', text: 'Dispensando en AV-01' }), big, txt, bar,
+        el('div', { class: 'alert ok', text: `Estás economizando ${botellas(ml)}` }),
+        el('p', { class: 'small muted', text: 'El agua pasa por la lámpara UV y el sensor de flujo mide cada mililitro. Mira la pantalla del dispensador.' }));
+      screen.append(box);
+      poll = setInterval(() => {
+        const j = dev.job; const got = j && j.user === st.session ? j.got : ml;
+        const f = Math.min(1, got / ml);
+        big.textContent = f >= 1 ? '¡Listo!' : `Faltan ${Math.round((1 - f) * 100)} %`;
+        txt.textContent = `${F0.format(Math.min(got, ml))} de ${ml} mL`;
+        fill.style.width = `${f * 100}%`;
+        if (!j) {
+          stopPoll(); bar.classList.add('ok');
+          box.append(el('div', { class: 'alert ok', text: `¡Gracias por recargar en AquaVida! Con tus ${ml} mL evitaste ${botellas(ml)} plástica (${F0.format(ml / 500 * 12)} g de PET).` }),
+            el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', text: 'Servir otra vez', onclick: () => go('dispensar') }), el('button', { class: 'btn', type: 'button', text: 'Ir al inicio', onclick: () => go('inicio') })));
+        }
+      }, 200);
+  }
+
+  /* ---------- Reglas del dispensador (las usan el celular y el modelo 3D) ---------- */
+  const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
+  function reserve(code) {
+    if (!st.session) throw httpErr(401, 'Inicia sesión para continuar.');
+    if (dev.job) throw httpErr(409, 'El dispensador está sirviendo agua. Espera un momento.');
+    if (st.level < 0.05) throw httpErr(409, 'El dispensador está fuera de servicio por nivel bajo.');
+    if (String(code || '').toUpperCase() !== dev.code || Date.now() > dev.exp) throw httpErr(404, 'Código inválido o vencido. Usa el que aparece ahora en la pantalla.');
+    if (dev.reservedBy && dev.reservedBy !== st.session) throw httpErr(409, 'Otra persona está usando el dispensador.');
+    dev.reservedBy = st.session; dev.exp = Date.now() + 180000;
+  }
+  function buy(ml) {
+    const u = me(); const v = VOLS.find((x) => x.ml === ml);
+    if (!u) throw httpErr(401, 'Inicia sesión para continuar.');
+    if (!v) throw httpErr(400, 'Volumen no válido.');
+    if (dev.job) throw httpErr(409, 'El dispensador está ocupado.');
+    if (dev.reservedBy !== st.session || Date.now() > dev.exp) throw httpErr(409, 'El código venció. Escanea el código nuevo.');
+    if (u.bal < v.price) throw httpErr(402, 'Saldo insuficiente. Recarga tu saldo para continuar.');
+    u.bal -= v.price; u.movs.unshift({ t: Date.now(), kind: 'Compra de agua', amt: -v.price, d: `${v.ml} mL · AV-01` });
+    // Se guarda la compra en curso: si alguien recarga la página, la dispensación termina igual.
+    dev.job = { ml: v.ml, got: 0, user: st.session, start: Date.now() }; st.job = dev.job;
+    save(); refreshChrome(); showDispensing(v.ml);
+    return v;
+  }
+
+  /* ---------- Puente con el modelo 3D (responde las mismas rutas que la plataforma real) ---------- */
+  const frame = $('#m3d'); let m3dReady = false;
+  const qrCache = new Map();
+  function qrDataUrl(code) {
+    if (!qrCache.has(code)) {
+      const cv2 = document.createElement('canvas'); cv2.width = 240; cv2.height = 240;
+      pseudoQR(14, 14, 212, code, cv2.getContext('2d'));
+      if (qrCache.size > 20) qrCache.clear();
+      qrCache.set(code, cv2.toDataURL('image/png'));
+    }
+    return qrCache.get(code);
+  }
+  function screenInfo() {
+    const state = dev.job ? 'dispensando' : st.level < 0.05 ? 'fuera_de_servicio' : 'disponible';
+    return {
+      id: 'AV-01', name: 'AquaVida AV-01', location: 'Edificio I', state,
+      code: state === 'disponible' ? dev.code : null, qr: state === 'disponible' ? qrDataUrl(dev.code) : null, link: null,
+      code_expires_in: Math.max(0, Math.round((dev.exp - Date.now()) / 1000)), reserved: !!dev.reservedBy,
+      progress: dev.job ? { target: dev.job.ml, ml: Math.min(dev.job.ml, Math.floor(dev.job.got)) } : null,
+      level_main: st.level, level_sec: dev.sec, temp: dev.temp, compresor: dev.comp, low_alert: st.level < 0.2,
+      comunidad_botellas: Math.round(st.comML / 500),
+    };
+  }
+  function handleRpc(method, url, body) {
+    if (method === 'GET' && url === '/api/me') {
+      const u = me(); if (!u) throw httpErr(401, 'Inicia sesión.');
+      return { name: u.name, balance_cents: u.bal, csrf: 'demo' };
+    }
+    if (method === 'GET' && url === '/api/simulador/dispensadores') return { dispensadores: [{ id: 'AV-01', name: 'AquaVida AV-01', location: 'Edificio I' }] };
+    if (method === 'GET' && url === '/api/simulador/dispensadores/AV-01') return screenInfo();
+    if (method === 'POST' && url === '/api/dispensar/vincular') { reserve(body && body.code); return { dispenser: { id: 'AV-01' } }; }
+    if (method === 'POST' && url === '/api/pedidos') { const v = buy(Number(body && body.ml)); return { order: { ml: v.ml, price_cents: v.price, status: 'dispensando' } }; }
+    throw httpErr(404, 'No encontrado');
+  }
+  window.addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow) return; // sólo se atiende al modelo 3D de esta página
+    const m = e.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'av-ready') { m3dReady = true; $('#m3dMsg').hidden = true; return; }
+    if (m.type !== 'av-rpc') return;
+    let res;
+    try { res = { ok: true, status: 200, data: handleRpc(String(m.method), String(m.url), m.body) }; }
+    catch (x) { res = { ok: false, status: x.status || 500, data: { error: x.message } }; }
+    frame.contentWindow.postMessage({ type: 'av-rpc-res', id: m.id, ...res }, '*');
+  });
+  function bootModel() {
+    const src = $('#m3d-src').textContent.trim();
+    if (!src || src === '__M3D__') { $('#m3dMsg').textContent = 'El modelo 3D no está incluido en esta copia.'; return; }
+    const bytes = Uint8Array.from(atob(src), (ch) => ch.charCodeAt(0));
+    frame.srcdoc = new TextDecoder().decode(bytes);
+    setTimeout(() => {
+      if (!m3dReady) $('#m3dMsg').textContent = 'El modelo 3D no pudo cargarse en este navegador. Prueba con Chrome, Edge o Safari actualizados (necesita WebGL).';
+    }, 20000);
+  }
+
+  function vRecargar() {
+    const u = me();
+    screen.append(el('h2', { text: 'Recargar saldo' }));
+    if (!u.cards.length) {
+      screen.append(el('div', { class: 'stack' }, el('div', { class: 'alert info', text: 'Para recargar primero agrega una tarjeta de prueba.' }),
+        el('button', { class: 'btn primary', type: 'button', text: 'Agregar tarjeta', onclick: () => go('tarjetas') })));
+      return;
+    }
+    let amount = 20000; let card = u.cards[0];
+    const chips = el('div', { class: 'choice', role: 'group', 'aria-label': 'Monto' });
+    for (const a of [10000, 20000, 50000, 100000]) {
+      const b = el('button', { type: 'button', 'aria-pressed': String(a === amount) }, el('b', { text: money0(a) }));
+      b.addEventListener('click', () => { amount = a; chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); go2.textContent = `Recargar ${money(amount)}`; });
+      chips.append(b);
+    }
+    const cards = el('div', { class: 'stack', role: 'radiogroup', 'aria-label': 'Tarjeta' });
+    u.cards.forEach((c, i) => {
+      const id = `rc${i}`; const r = el('input', { type: 'radio', name: 'rc', id, checked: i === 0 });
+      r.addEventListener('change', () => { card = c; });
+      cards.append(el('label', { for: id, class: 'row' }, r, el('span', { class: 'cardicon', text: c.brand === 'Mastercard' ? 'MC' : 'VISA' }), `${c.brand} •••• ${c.last4}`));
+    });
+    const result = el('div');
+    const go2 = el('button', { class: 'btn primary block', type: 'button', text: `Recargar ${money(amount)}` });
+    go2.addEventListener('click', async () => {
+      clear(result); go2.disabled = true; go2.textContent = 'Procesando pago…';
+      await sleep(1000);
+      if (card.outcome === 'aprobada') {
+        u.bal += amount; u.movs.unshift({ t: Date.now(), kind: 'Recarga', amt: amount, d: `${card.brand} •••• ${card.last4}` }); save(); refreshChrome();
+        result.append(el('div', { class: 'alert ok', text: `Recarga aprobada. Tu nuevo saldo es ${money(u.bal)}.` }));
+      } else result.append(el('div', { class: 'alert error', text: card.outcome === 'fondos' ? 'La tarjeta no tiene fondos suficientes.' : 'El banco rechazó la tarjeta.' }));
+      go2.disabled = false; go2.textContent = `Recargar ${money(amount)}`;
+    });
+    screen.append(el('div', { class: 'stack' }, el('p', { class: 'small muted', text: `Saldo actual: ${money(u.bal)}` }),
+      el('p', { class: 'label', text: 'Monto' }), chips, el('p', { class: 'label', text: 'Pagar con' }), cards, go2, result));
+  }
+
+  function vTarjetas() {
+    const u = me();
+    const list = el('ul', { class: 'list' });
+    if (!u.cards.length) list.append(el('li', { class: 'muted', text: 'No tienes tarjetas guardadas.' }));
+    for (const c of u.cards) {
+      const del = el('button', { class: 'btn danger', type: 'button', text: 'Eliminar' }); let armed = false;
+      del.addEventListener('click', () => { if (!armed) { armed = true; del.textContent = 'Confirmar'; return; } u.cards = u.cards.filter((x) => x !== c); save(); go('tarjetas'); });
+      list.append(el('li', {}, el('div', { class: 'row' }, el('span', { class: 'cardicon', text: c.brand === 'Mastercard' ? 'MC' : 'VISA' }),
+        el('div', {}, el('b', { text: `${c.brand} •••• ${c.last4}` }), el('div', { class: 'small muted', text: c.holder }))), del));
+    }
+    const pick = el('div', { class: 'stack', hidden: true });
+    for (const tc of TEST_CARDS) {
+      pick.append(el('button', { class: 'btn', type: 'button', onclick: () => {
+        if (u.cards.length >= 5) return;
+        u.cards.push({ id: randHex(4), brand: tc.brand, last4: tc.last4, outcome: tc.outcome, holder: u.name }); save(); go('tarjetas');
+      } }, el('span', { class: 'acct' }, el('b', { text: `${tc.brand} •••• ${tc.last4}` }), el('span', { class: 'small muted', text: `Tarjeta de prueba: ${tc.desc}` }))));
+    }
+    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Tarjetas' }),
+      el('p', { class: 'small muted', text: 'En esta demostración sólo se eligen tarjetas de prueba: no hay dónde escribir números reales. En la plataforma real el número se escribe en el formulario seguro del banco y AquaVida sólo guarda los últimos 4 dígitos.' }),
+      list, el('button', { class: 'btn primary', type: 'button', text: 'Agregar tarjeta de prueba', disabled: u.cards.length >= 5, onclick: (e) => { pick.hidden = false; e.currentTarget.hidden = true; } }), pick));
+  }
+
+  /* ---------- Pantalla del dispensador (canvas) ---------- */
+  const cv = $('#dev'); const c = cv.getContext('2d');
+  const D = { ink: '#0c3346', ink2: '#4d7180', acc: '#0b9fbd', eco: '#1f9e60', ecoSoft: '#d9f3e5', bg1: '#effafc', bg2: '#d4eef5' };
+  const FN = (w, s) => `${w} ${s}px system-ui, "Segoe UI", Roboto, sans-serif`;
+  function rr(x, y, w, h, r, fill) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); c.fillStyle = fill; c.fill(); }
+  function t(s, x, y, font, color, align) { c.font = font; c.fillStyle = color; c.textAlign = align || 'left'; c.fillText(s, x, y); c.textAlign = 'left'; }
+  function wrap(s, x, y, maxW, lh) { let line = ''; for (const w of s.split(' ')) { const tt = line ? line + ' ' + w : w; if (c.measureText(tt).width > maxW && line) { c.fillText(line, x, y); y += lh; line = w; } else line = tt; } if (line) c.fillText(line, x, y); }
+  function drop(x, y, s, tm, mood) {
+    c.save(); c.translate(x, y);
+    let by = Math.sin(tm * 3) * s * 0.035; if (mood === 'party') by = -Math.abs(Math.sin(tm * 5.5)) * s * 0.2; if (mood === 'swim') by = Math.sin(tm * 4) * s * 0.06;
+    c.translate(0, by);
+    const r = s * 0.37, cy = -r;
+    c.beginPath(); c.moveTo(0, -s); c.bezierCurveTo(r * 0.55, -s * 0.74, r, -s * 0.58, r, cy); c.arc(0, cy, r, 0, Math.PI, false); c.bezierCurveTo(-r, -s * 0.58, -r * 0.55, -s * 0.74, 0, -s);
+    const g = c.createLinearGradient(0, -s, 0, 0); g.addColorStop(0, '#7fdcf0'); g.addColorStop(1, '#1f9fd0'); c.fillStyle = g; c.fill();
+    c.lineWidth = Math.max(2, s * 0.025); c.strokeStyle = '#0d6f96'; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-r * 0.45, cy - r * 0.55, r * 0.14, r * 0.26, -0.5, 0, Math.PI * 2); c.fill();
+    const ex = r * 0.36, ey = cy - r * 0.08; c.strokeStyle = '#0c3346'; c.fillStyle = '#0c3346'; c.lineCap = 'round'; c.lineWidth = Math.max(2, s * 0.03);
+    if (mood === 'party') { for (const sx of [-ex, ex]) { c.beginPath(); c.arc(sx, ey + r * 0.06, r * 0.13, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } }
+    else if ((tm % 3.4) < 0.13) { for (const sx of [-ex, ex]) { c.beginPath(); c.moveTo(sx - r * 0.12, ey); c.lineTo(sx + r * 0.12, ey); c.stroke(); } }
+    else for (const sx of [-ex, ex]) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(sx, ey, r * 0.17, r * 0.21, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#0c3346'; c.beginPath(); c.arc(sx + r * 0.03, ey + r * 0.04, r * 0.1, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = 'rgba(255,120,150,.45)'; for (const sx of [-r * 0.62, r * 0.62]) { c.beginPath(); c.ellipse(sx, cy + r * 0.2, r * 0.13, r * 0.08, 0, 0, Math.PI * 2); c.fill(); }
+    c.strokeStyle = '#0c3346'; c.beginPath(); c.arc(0, cy + r * 0.18, r * 0.22, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+    if (mood === 'wave') { c.strokeStyle = '#1f9fd0'; c.lineWidth = Math.max(3, s * 0.05); c.save(); c.translate(r * 0.92, cy); c.rotate(-0.9 + Math.sin(tm * 6) * 0.5); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(r * 0.3, -r * 0.2, r * 0.45, -r * 0.5); c.stroke(); c.restore(); }
+    c.restore();
+  }
+  function pseudoQR(x, y, size, seedStr, g) {
+    g = g || c;
+    let s = 0; for (const ch of seedStr) s = (s * 31 + ch.charCodeAt(0)) >>> 0; s = s || 7;
+    const n = 25, cell = size / n; const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+    g.fillStyle = '#fff'; g.fillRect(x - 8, y - 8, size + 16, size + 16); g.fillStyle = D.ink;
+    const finder = (fx, fy) => { for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) if (i === 0 || j === 0 || i === 6 || j === 6 || (i > 1 && i < 5 && j > 1 && j < 5)) g.fillRect(x + (fx + i) * cell, y + (fy + j) * cell, Math.ceil(cell), Math.ceil(cell)); };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const inF = (i < 8 && j < 8) || (i > n - 9 && j < 8) || (i < 8 && j > n - 9); if (!inF && rnd() > 0.5) g.fillRect(x + i * cell, y + j * cell, Math.ceil(cell), Math.ceil(cell)); }
+    finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+  }
+  function drawDevice(now) {
+    const tm = (now - dev.t0) / 1000;
+    const g = c.createLinearGradient(0, 0, 0, 480); g.addColorStop(0, D.bg1); g.addColorStop(1, D.bg2); c.fillStyle = g; c.fillRect(0, 0, 640, 480);
+    c.fillStyle = D.ink; c.fillRect(0, 0, 640, 46); c.textBaseline = 'middle';
+    t('AquaVida', 22, 24, FN(800, 23), '#fff'); t(`${dev.comp ? '❄ ' : ''}${F1.format(dev.temp)} °C · Depósito ${Math.round(st.level * 100)} %`, 620, 24, FN(600, 16), dev.comp ? '#7fe0f0' : '#bfeaf3', 'right');
+    c.textBaseline = 'alphabetic';
+    const j = dev.job;
+    if (j) {
+      const f = Math.min(1, j.got / j.ml);
+      const bx = 70, bw = 150, top = 150, bot = 446, bh = bot - top;
+      c.save(); c.beginPath(); c.rect(bx, top, bw, bh); c.clip(); c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(bx, top, bw, bh);
+      const wy = bot - bh * f * (j.ml / 750);
+      const wg = c.createLinearGradient(0, wy, 0, bot); wg.addColorStop(0, '#5cc8ef'); wg.addColorStop(1, '#1a8fc6'); c.fillStyle = wg;
+      c.beginPath(); c.moveTo(bx, bot); for (let x = 0; x <= bw; x += 6) c.lineTo(bx + x, wy + Math.sin(x / 18 + tm * 5) * 4); c.lineTo(bx + bw, bot); c.closePath(); c.fill(); c.restore();
+      c.strokeStyle = D.ink; c.lineWidth = 4; c.strokeRect(bx, top, bw, bh);
+      c.beginPath(); c.moveTo(bx + 34, top); c.lineTo(bx + 52, top - 36); c.lineTo(bx + bw - 52, top - 36); c.lineTo(bx + bw - 34, top); c.stroke();
+      const ty = bot - bh * (j.ml / 750); c.setLineDash([8, 6]); c.strokeStyle = D.eco; c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx - 12, ty); c.lineTo(bx + bw + 12, ty); c.stroke(); c.setLineDash([]);
+      for (let i = 0; i < 3; i++) { const p = (tm * 1.6 + i / 3) % 1; const yy = 74 + p * (wy - 80); c.fillStyle = '#2aa8e0'; c.beginPath(); c.arc(bx + bw / 2, yy, 6, 0, Math.PI * 2); c.fill(); }
+      drop(bx + bw / 2, Math.min(bot - 6, wy + 30), 62, tm, 'swim');
+      t('DISPENSANDO', 272, 84, FN(700, 16), D.acc);
+      t(`Faltan ${Math.round((1 - f) * 100)} %`, 272, 140, FN(800, 50), D.ink);
+      t(`${F0.format(Math.min(j.got, j.ml))} de ${j.ml} mL`, 272, 174, FN(700, 21), D.ink2);
+      rr(272, 190, 344, 18, 9, '#fff'); rr(274, 192, Math.max(14, 340 * f), 14, 7, D.acc);
+      rr(272, 226, 344, 48, 24, D.ecoSoft); t(`Estás economizando ${botellas(j.ml)}`, 296, 257, FN(700, 18), D.eco);
+      const m = ECO[Math.floor(tm / 5) % ECO.length];
+      rr(272, 290, 344, 160, 18, '#fff'); t(m[0].toUpperCase(), 292, 322, FN(700, 14), D.eco); t(m[1], 292, 370, FN(800, 36), D.acc);
+      c.font = FN(600, 17); c.fillStyle = D.ink; wrap(m[2], 292, 404, 304, 22);
+    } else if (dev.done && now < dev.done.until) {
+      drop(150, 440, 190, tm, 'party');
+      for (let i = 0; i < 24; i++) { const a = i * 2.4, life = (tm * 0.6 + i * 0.13) % 1; c.globalAlpha = 1 - life; c.fillStyle = ['#38c1d7', '#4cc68c', '#ffd36a', '#ff8fa3'][i % 4]; c.fillRect(150 + Math.cos(a) * (40 + life * 140), 250 + Math.sin(a) * 60 - life * 120 + life * life * 220, 8, 5); } c.globalAlpha = 1;
+      t('¡Listo!', 300, 130, FN(800, 54), D.eco); t(`${dev.done.ml} mL servidos`, 300, 172, FN(700, 25), D.ink);
+      c.font = FN(600, 20); c.fillStyle = D.ink; wrap(`Economizaste ${botellas(dev.done.ml)} plástica. ¡Gracias por reutilizar tu envase!`, 300, 216, 310, 26);
+      rr(300, 300, 316, 70, 16, '#fff'); t('COMUNIDAD UCE', 318, 326, FN(700, 13), D.ink2); t(`${F0.format(st.comML / 500)} botellas evitadas`, 318, 356, FN(800, 21), D.eco);
+    } else {
+      rr(28, 66, 252, 300, 22, '#fff'); pseudoQR(49, 86, 210, dev.code);
+      t(dev.code.split('').join(' '), 154, 334, FN(800, 30), D.acc, 'center');
+      t(`Cambia en ${Math.max(0, Math.round((dev.exp - Date.now()) / 1000))} s`, 154, 356, FN(600, 14), D.ink2, 'center');
+      if (dev.reservedBy) {
+        t('Sesión iniciada', 306, 110, FN(800, 30), D.ink);
+        c.font = FN(600, 19); c.fillStyle = D.ink2; wrap(`${st.users[dev.reservedBy]?.name || 'Usuario'} está eligiendo su volumen en la app…`, 306, 146, 310, 26);
+        drop(470, 440, 150, tm, 'happy');
+      } else {
+        c.font = FN(800, 30); c.fillStyle = D.ink; wrap('Escanea para comenzar', 306, 104, 310, 34);
+        ['Abre la app AquaVida', 'Escanea este código', 'Elige tu volumen'].forEach((s, i) => { const y = 180 + i * 50; c.fillStyle = D.acc; c.beginPath(); c.arc(322, y, 15, 0, Math.PI * 2); c.fill(); t(String(i + 1), 322, y + 6, FN(800, 16), '#fff', 'center'); t(s, 346, y + 6, FN(600, 18), D.ink); });
+        drop(540, 462, 110, tm, 'wave');
+        const m = ECO[Math.floor(tm / 6) % ECO.length];
+        rr(28, 384, 420, 76, 16, '#fff'); t(m[1], 46, 432, FN(800, 30), D.acc); c.font = FN(600, 15); c.fillStyle = D.ink; wrap(m[2], 150, 414, 284, 19);
+      }
+    }
+  }
+
+  // La simulación corre con un temporizador (sigue aunque la pestaña esté en segundo plano);
+  // el dibujo de la pantalla usa requestAnimationFrame.
+  let last = performance.now();
+  function simTick() {
+    const now = performance.now();
+    const dt = Math.min(1.5, (now - last) / 1000); last = now;
+    // Termostato: el compresor enciende a ≥ 9.5 °C y apaga a 8.0 °C
+    if (dev.sec > 0.10) {
+      if (!dev.comp && dev.temp >= COOL.objetivo + COOL.histeresis) dev.comp = true;
+      else if (dev.comp && dev.temp <= COOL.objetivo) dev.comp = false;
+    } else dev.comp = false;
+    if (dev.comp) dev.temp = Math.max(COOL.objetivo - 0.1, dev.temp - COOL.enfriaCps * dt);
+    else dev.temp += (COOL.ambiente - dev.temp) * Math.min(1, COOL.calientaCps * dt * 0.25);
+    if (dev.job) {
+      // 2 L/min según el tiempo real transcurrido (no depende de cuántos cuadros dibuje el navegador)
+      const got = Math.min(dev.job.ml, ((Date.now() - dev.job.start) / 1000) * (2000 / 60));
+      dev.sec = Math.max(0, dev.sec - (got - dev.job.got) / 8000);
+      dev.job.got = got;
+      if (dev.job.got >= dev.job.ml) {
+        const j = dev.job; const u = st.users[j.user];
+        if (u) u.ml += j.ml;
+        st.comML += j.ml; dev.done = { ml: j.ml, until: now + 5000 }; dev.job = null; st.job = null; newCode(); save();
+      }
+    }
+    else if (dev.sec < 0.9 && st.level > 0.02) {
+      // La bomba principal repone el depósito secundario (5 L/min) y baja el depósito principal
+      const ml = Math.min((5000 / 60) * dt, (0.9 - dev.sec) * 8000, st.level * 25000);
+      const v2 = dev.sec * 8000; // el agua que entra está a temperatura ambiente y se mezcla con la fría
+      if (ml > 0 && v2 + ml > 0) dev.temp = (v2 * dev.temp + ml * COOL.ambiente) / (v2 + ml);
+      dev.sec += ml / 8000; st.level -= ml / 25000;
+    }
+    if (!dev.job && !dev.reservedBy && Date.now() > dev.exp) newCode();
+    if (dev.reservedBy && Date.now() > dev.exp) newCode();
+  }
+  function loop(now) {
+    drawDevice(now);
+    $('#dLevel').textContent = `${Math.round(st.level * 100)} %`;
+    $('#dTemp').textContent = `${F1.format(dev.temp)} °C`;
+    $('#dCom').textContent = F0.format(st.comML / 500);
+    requestAnimationFrame(loop);
+  }
+
+  $('#reset').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Toca otra vez para borrar todo'; return; }
+    b.dataset.armed = ''; b.textContent = 'Reiniciar la demostración';
+    dev.job = null; dev.done = null; dev.sec = 0.9; dev.temp = 14.5; dev.comp = false; newCode(); stopPoll();
+    try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+    await seed(); go('login');
+  });
+
+  (async () => {
+    clear(screen).append(el('p', { class: 'muted', text: 'Preparando la demostración…' }));
+    await load();
+    if (st.session && Date.now() - st.lastSeen > 15 * 60e3) { st.session = null; save(); }
+    newCode();
+    if (st.job && st.job.ml && st.users[st.job.user]) { dev.job = st.job; dev.job.got = 0; }
+    if (dev.job && dev.job.user === st.session) showDispensing(dev.job.ml);
+    else go(st.session ? 'inicio' : 'login');
+    setInterval(simTick, 200);
+    requestAnimationFrame(loop);
+    bootModel();
+  })();
+})();
+</script>
+</body>
+</html>

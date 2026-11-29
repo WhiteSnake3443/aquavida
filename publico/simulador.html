@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Simulador del dispensador · AquaVida</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/simulador.js"></script>
+</head>
+<body>
+  <div class="testbar">Simulador: reemplaza la pantalla del ESP32 mientras el hardware no esté conectado.</div>
+  <main class="wrap stack">
+    <div class="row between">
+      <div><h1>Simulador del dispensador</h1><p class="muted small">Muestra lo mismo que la pantalla táctil 2.8″ del prototipo.</p></div>
+      <div class="row" id="picker" role="group" aria-label="Dispensador"></div>
+    </div>
+    <section class="device stack" id="device" aria-live="polite"><p class="muted">Conectando…</p></section>
+    <section class="card stack">
+      <h2>Cómo probarlo</h2>
+      <ol class="small">
+        <li>En otra pestaña, inicia sesión en la app con una cuenta de prueba.</li>
+        <li>Toca «Abrir en la app» (simula escanear el QR) o escribe el código en la sección Dispensar.</li>
+        <li>Elige el volumen y paga con tu saldo: aquí verás cómo se sirve el agua y cómo bajan los niveles.</li>
+      </ol>
+      <p class="small"><a href="/modelo-3d?modo=vivo" target="_blank" rel="noopener">Ver el dispensador en el modelo 3D (en vivo)</a>: muestra las bombas, la lámpara UV, el sensor de flujo y la botella llenándose con cada venta real.</p>
+    </section>
+  </main>
+</body>
+</html>

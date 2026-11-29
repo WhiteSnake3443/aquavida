@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Iniciar sesión · AquaVida</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/login.js"></script>
+</head>
+<body>
+  <div class="testbar">Entorno de prueba: el dinero y las tarjetas son simulados.</div>
+  <main class="narrow stack">
+    <div class="row">
+      <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <div><h1>AquaVida</h1><p class="muted small">Agua para tu botella reutilizable</p></div>
+    </div>
+
+    <section class="card stack" id="step-login">
+      <h2>Iniciar sesión</h2>
+      <form id="login-form" class="stack" novalidate>
+        <label for="email">Correo
+          <input id="email" name="email" type="email" autocomplete="username" required maxlength="254">
+        </label>
+        <label for="password">Contraseña
+          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+        </label>
+        <div id="login-error" class="alert error" role="alert" hidden></div>
+        <button class="btn primary block" type="submit" id="login-btn">Entrar</button>
+      </form>
+      <p class="small muted">¿No tienes cuenta? <a href="/registro">Crear cuenta</a></p>
+    </section>
+
+    <section class="card stack" id="step-2fa" hidden>
+      <h2>Verificación en dos pasos</h2>
+      <p class="muted small">Escribe el código de 6 dígitos de tu aplicación de autenticación.</p>
+      <form id="twofa-form" class="stack" novalidate>
+        <label for="code">Código
+          <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+        </label>
+        <div id="twofa-error" class="alert error" role="alert" hidden></div>
+        <button class="btn primary block" type="submit" id="twofa-btn">Verificar</button>
+      </form>
+    </section>
+
+    <section class="card stack" id="demo" hidden>
+      <h2>Cuentas de prueba</h2>
+      <p class="small muted">Toca una cuenta para llenar el formulario. Sólo aparece en el modo de demostración local.</p>
+      <div class="stack" id="demo-list"></div>
+      <p class="small"><a href="/simulador" target="_blank" rel="noopener">Abrir el simulador del dispensador</a></p>
+    </section>
+  </main>
+</body>
+</html>

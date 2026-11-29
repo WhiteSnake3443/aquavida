@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>AquaVida Prototipo 3D</title>
+  <link rel="stylesheet" href="/static/3d/modelo.css">
+  <script type="module" src="/static/3d/modelo.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="var(--accent)"/><circle cx="12" cy="24" r="2.2" fill="var(--surface)"/><circle cx="22" cy="24" r="2.2" fill="var(--surface)"/><path d="M12.5 29.5q4.5 3.5 9 0" stroke="var(--surface)" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <div><h1 id="brandName">AquaVida</h1><p id="brandSub">Prototipo funcional a escala</p></div>
+    </div>
+    <div class="chips" aria-live="polite">
+      <span class="chip" id="chWifi"><span class="dot"></span>Wi-Fi ESP32-S3</span>
+      <span class="chip" id="chLevel">Depósito principal <b>–</b></span>
+      <span class="chip" id="chTemp">Agua <b>–</b></span>
+      <span class="chip" id="chSold">Hoy <b>0.00 L</b></span>
+      <a class="chip chiplink" href="/app" target="_blank" rel="noopener">Abrir la app</a>
+      <a class="chip chiplink" href="/simulador" target="_blank" rel="noopener">Simulador</a>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="left">
+      <div id="view">
+        <canvas id="gl" aria-label="Modelo 3D interactivo del prototipo AquaVida"></canvas>
+        <div id="labels"></div>
+        <ol id="steps" aria-label="Flujo de operación"></ol>
+        <div class="viewtools">
+          <div class="pwr"><span>Potencia ahora</span><b id="pwrNow">0.0 W</b></div>
+          <button class="btn" id="btnCam">Vista general</button>
+        </div>
+        <div id="caption" aria-live="polite"><span class="eyebrow" id="capStep">En reposo</span><h3 id="capTitle">Pantalla de educación ambiental</h3><p id="capText"></p></div>
+        <div id="loading">Cargando el modelo 3D…</div>
+      </div>
+
+      <div class="controls">
+        <div class="grp modegrp"><span class="glbl">Modo</span>
+          <div class="seg" id="modeSeg" role="group" aria-label="Modo del modelo">
+            <button type="button" data-mode="demo" aria-pressed="true">Demostración</button>
+            <button type="button" data-mode="vivo" aria-pressed="false">En vivo (plataforma)</button>
+          </div>
+          <div class="seg" id="liveDisp" role="group" aria-label="Dispensador" hidden></div>
+          <span class="livestatus" id="liveStatus" aria-live="polite" hidden></span>
+        </div>
+        <div class="grp" id="volGrp"><span class="glbl">Dispensar</span></div>
+        <div class="grp demo-only">
+          <button class="btn" id="btnAuto" aria-pressed="false">Demo automática</button>
+          <button class="btn" id="btnStop">Detener</button>
+        </div>
+        <div class="grp demo-only"><span class="glbl">Simular</span>
+          <button class="btn" id="btnLow">Nivel bajo</button>
+          <button class="btn" id="btnFill">Reabastecer</button>
+          <button class="btn" id="btnWarm">Calentar agua</button>
+        </div>
+        <div class="grp demo-only"><span class="glbl">Velocidad</span>
+          <div class="seg" id="spd"><button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button><button data-sp="4" aria-pressed="false">4×</button></div>
+        </div>
+        <div class="grp">
+          <label class="tg"><input type="checkbox" id="tgGuide" checked> Cámara guiada</label>
+          <label class="tg"><input type="checkbox" id="tgExplode"> Vista explosionada</label>
+          <label class="tg"><input type="checkbox" id="tgPanels" checked> Paneles</label>
+          <label class="tg"><input type="checkbox" id="tgWires" checked> Cables</label>
+          <label class="tg"><input type="checkbox" id="tgLabels" checked> Etiquetas</label>
+          <label class="tg"><input type="checkbox" id="tgCold" checked> Sistema de enfriamiento</label>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="pantalla" aria-selected="true">Pantalla</button>
+        <button role="tab" data-tab="piezas" aria-selected="false">Piezas</button>
+        <button role="tab" data-tab="energia" aria-selected="false">Energía y ventas</button>
+        <button role="tab" data-tab="presupuesto" aria-selected="false">Presupuesto</button>
+        <button role="tab" data-tab="datos" aria-selected="false">Datos</button>
+      </nav>
+
+      <section class="tabbody" id="tab-pantalla">
+        <div class="scrwrap">
+          <div>
+            <h2>Pantalla táctil 2.8″ del dispensador</h2>
+            <p class="muted small">Es la misma imagen que aparece en el modelo 3D. Tócala para usarla: «Toca para comenzar» inicia el flujo y luego eliges el volumen.</p>
+          </div>
+          <div id="scrHost"></div>
+          <div class="phonerow">
+            <div id="phoneHost"></div>
+            <div>
+              <h4 class="st1">App / PWA del usuario</h4>
+              <p class="small muted st2">Simulación del celular del estudiante: escanea el QR, inicia sesión, paga con saldo virtual de prueba y recibe su mensaje de impacto.</p>
+              <dl class="kv"><dt>Saldo virtual</dt><dd id="pSaldo">–</dd><dt>Botellas (semestre)</dt><dd id="pBot">–</dd></dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tabbody" id="tab-piezas" hidden>
+        <div class="pdetail" id="partDetail"></div>
+        <div class="plist" id="partList"></div>
+      </section>
+
+      <section class="tabbody" id="tab-energia" hidden>
+        <h2>Consumo de energía</h2>
+        <p class="small muted st3" id="eIntro">El sistema de enfriamiento acoplado al depósito secundario regula la temperatura del agua en 8 °C mediante control termostático. Puedes activarlo o desactivarlo abajo para comparar ambos escenarios.</p>
+        <h4>Medidor en vivo</h4>
+        <div class="bigline"><span class="muted">Potencia instantánea</span><b id="eNow">0.0 W</b></div>
+        <canvas id="spark" width="760" height="150"></canvas>
+        <div class="bigline small"><span class="muted">Energía usada en esta sesión</span><span id="eSess" class="st4">0.00 Wh</span></div>
+        <div class="small muted st5" id="eLoads">Cargas activas: ninguna</div>
+
+        <h4>Energía por dispensación</h4>
+        <div class="tw"><table id="tPerDisp"></table></div>
+
+        <h4>Ventas estimadas por día (editable)</h4>
+        <p class="small muted st2">Indica cuántas ventas de cada tamaño esperas al día. Todo lo de abajo se recalcula.</p>
+        <div class="inrow" id="salesIn"></div>
+        <div class="kpis st6" id="salesK"></div>
+
+        <h4>Consumo diario de la estimación</h4>
+        <div class="tw"><table id="tEnergy"></table></div>
+
+        <h4>Consumo diario según litros vendidos</h4>
+        <canvas id="eChart" width="760" height="320"></canvas>
+        <p class="small muted st7" id="eChartNote"></p>
+
+        <h4>Comparación con la versión completa</h4>
+        <div class="cmp" id="eCmp"></div>
+        <div class="note" id="eNote"></div>
+      </section>
+
+      <section class="tabbody" id="tab-presupuesto" hidden>
+        <h2>Presupuesto del prototipo</h2>
+        <div class="bigline"><span class="muted">Total estimado</span><b id="bTotal">–</b></div>
+        <div class="bar st8"><i id="bBar"></i></div>
+        <div class="small muted" id="bSub"></div>
+        <h4>Desglose por componente</h4>
+        <div class="tw"><table id="tBudget"></table></div>
+        <div class="note" id="bNote"></div>
+      </section>
+
+      <section class="tabbody" id="tab-datos" hidden>
+        <h2>Registro de datos</h2>
+        <p class="small muted st9">Lo que el ESP32 registra y envía por Wi-Fi al servidor después de cada operación.</p>
+        <div class="kpis" id="dKpis"></div>
+        <h4>Impacto acumulado de la comunidad UCE</h4>
+        <div class="kpis" id="dCom"></div>
+        <h4>Operaciones registradas</h4>
+        <div class="tw"><table id="tLog"></table></div>
+        <div class="note">El error de volumen compara lo que contó el sensor de flujo con una medición de verificación (requisito R‑01: error ≤ 5 %). Si se pierde el Wi‑Fi, el ESP32 guarda los registros y los envía al reconectarse.</div>
+      </section>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

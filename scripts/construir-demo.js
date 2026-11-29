@@ -1,0 +1,59 @@
+'use strict';
+/*
+  Construye la demo para compartir: un solo archivo HTML que funciona sin internet.
+  Incluye la app del celular, la pantalla del dispensador y el modelo 3D (con Three.js incrustado).
+
+  Uso:  npm run demo
+  Toma: demo/plantilla.html + publico/modelo-3d.html + publico/static/3d/* + Three.js de node_modules
+  Crea: demo/aquavida-demo.html            (archivo para enviar por WhatsApp/correo)
+        demo/aquavida-demo-artifact.html   (versión para publicar como enlace en claude.ai)
+*/
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ROOT = path.join(__dirname, '..');
+const DEMO = path.join(ROOT, 'demo');
+const PUB = path.join(ROOT, 'publico');
+const NM = path.join(ROOT, 'node_modules');
+
+// El navegador convierte CRLF en LF antes de calcular los hashes de la CSP: se normaliza igual aquí.
+const read = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n?/g, '\n');
+const sha = (txt) => `'sha256-${crypto.createHash('sha256').update(txt, 'utf8').digest('base64')}'`;
+const noClose = (name, txt) => { if (/<\/(script|style)/i.test(txt)) throw new Error(`${name} contiene una etiqueta de cierre`); return txt; };
+
+// ---- Página del modelo 3D (va dentro de un iframe aislado, en modo puente) ----
+const m3dBody = read(path.join(PUB, 'modelo-3d.html')).match(/<body>([\s\S]*?)<\/body>/)[1].trim();
+const m3dCss = noClose('modelo.css', read(path.join(PUB, 'static', '3d', 'modelo.css')).replace(/@font-face\s*\{[^}]*\}\s*/g, ''));
+const modelo = noClose('modelo.js', read(path.join(PUB, 'static', '3d', 'modelo.js')));
+const three = noClose('three.min.js', read(path.join(NM, 'three', 'build', 'three.min.js')));
+let orbit = read(path.join(NM, 'three', 'examples', 'jsm', 'controls', 'OrbitControls.js'));
+orbit = orbit.replace(/import\s*\{([\s\S]*?)\}\s*from\s*'three';/, 'const {$1} = window.THREE;')
+  .replace(/export\s*\{\s*OrbitControls\s*\};?/, 'window.OrbitControls = OrbitControls;');
+if (/^\s*(import|export)\s/m.test(orbit)) throw new Error('OrbitControls todavía tiene import/export');
+orbit = noClose('OrbitControls', `(function () {\n${orbit}\n})();`);
+const m3dDoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="av-bridge" content="1"><title>Modelo 3D AquaVida</title><style>${m3dCss}</style></head><body>${m3dBody}<script>${three}</script><script>${orbit}</script><script type="module">${modelo}</script></body></html>`;
+
+// ---- Página principal ----
+let page = read(path.join(DEMO, 'plantilla.html'));
+const mainStyle = page.match(/<style>([\s\S]*?)<\/style>/)[1];
+const mainScript = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+page = page.replace('__M3D__', Buffer.from(m3dDoc, 'utf8').toString('base64'));
+const csp = [
+  "default-src 'none'",
+  `script-src ${[mainScript, three, orbit, modelo].map(sha).join(' ')}`,
+  `style-src ${[mainStyle, m3dCss].map(sha).join(' ')}`,
+  'img-src data:', "connect-src 'none'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
+].join('; ');
+page = page.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, `<meta http-equiv="Content-Security-Policy" content="${csp}">`);
+fs.writeFileSync(path.join(DEMO, 'aquavida-demo.html'), page);
+
+// ---- Versión para publicar como enlace (claude.ai agrega su propio <head>; el tema sigue al visitante) ----
+let style = mainStyle;
+const dark = style.match(/@media \(prefers-color-scheme: dark\) \{ :root \{([\s\S]*?)\} \}/);
+if (dark) style = style.replace(dark[0], `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {${dark[1]}} }\n:root[data-theme="dark"] {${dark[1]}}\n:root[data-theme="light"] { color-scheme: light; }`);
+const body = page.match(/<body>([\s\S]*?)<\/body>/)[1].trim();
+fs.writeFileSync(path.join(DEMO, 'aquavida-demo-artifact.html'),
+  `<title>AquaVida Demo</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>${style}</style>\n${body}\n`);
+
+console.log(`Demo lista: demo/aquavida-demo.html (${(page.length / 1024 / 1024).toFixed(2)} MB) y demo/aquavida-demo-artifact.html`);

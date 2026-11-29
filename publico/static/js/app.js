@@ -18,8 +18,10 @@ const TEST_CARDS = [
   ['4000 0000 0000 0002', 'Visa · rechazada por el banco'], ['4000 0000 0000 9995', 'Visa · fondos insuficientes'],
 ];
 
+let estadoTimer = null;
 function stopAll() {
   if (poll) { clearInterval(poll); poll = null; }
+  if (estadoTimer) { clearInterval(estadoTimer); estadoTimer = null; }
   if (messageHandler) { window.removeEventListener('message', messageHandler); messageHandler = null; }
 }
 function setBalance(cents) {
@@ -81,6 +83,7 @@ async function inicio() {
       kpi2('hoja', 'Botellas evitadas', r.bottles, (x) => n1(x), true),
       kpi2('gota', 'Agua servida', r.ml_total / 1000, (x) => `${n1(x)} L`),
       kpi2('botella', 'Plástico evitado', r.plastic_g, (x) => `${n0(Math.round(x))} g`, true)), 1),
+    estadoDispensadores(),
     anim(card(el('h2', { text: 'Movimientos recientes' }), movs), 2),
     anim(el('section', { class: 'card row' }, dropIcon(),
       el('div', { class: 'stack' },
@@ -91,10 +94,40 @@ async function inicio() {
   window.dispatchEvent(new Event('av-olas')); // arranca las olas de la tarjeta recién creada
 }
 
+/* ---------------- Estado de los dispensadores (lo que ve el cliente) ---------------- */
+// Muestra si cada dispensador está disponible, en mantenimiento (por ejemplo, el proveedor rellenando) o sin agua.
+function estadoDispensadores() {
+  const list = el('ul', { class: 'list' });
+  const box = el('section', { class: 'card stack entra' }, el('div', { class: 'seccion' }, el('h2', { text: 'Dispensadores' }),
+    el('span', { class: 'envivo' }, el('i'), 'En vivo')), list);
+  const pintar = async () => {
+    let ds;
+    try { ds = (await api('/api/simulador/dispensadores')).dispensadores; } catch { return; }
+    const info = await Promise.all(ds.map((d) => api(`/api/simulador/dispensadores/${encodeURIComponent(d.id)}`).catch(() => null)));
+    clear(list);
+    for (const d of info.filter(Boolean)) {
+      const v = d.aviso;
+      const [cls, txt] = d.state === 'mantenimiento' ? ['warn', 'En mantenimiento'] : d.state === 'disponible' ? ['ok', 'Disponible']
+        : d.state === 'dispensando' ? ['neutral', 'Sirviendo agua'] : ['err', 'Fuera de servicio'];
+      let det = `Agua fría a ${n1(d.temp)} °C · depósito ${Math.round(d.level_main * 100)} %`;
+      if (d.state === 'mantenimiento') {
+        det = v && v.estado === 'en_sitio'
+          ? (d.llenando ? `El proveedor está rellenando el depósito: ${Math.round(d.level_main * 100)} %. Vuelve en unos minutos.` : 'Llegó el proveedor de agua: está conectando la manguera.')
+          : `${d.mantenimiento}. Vuelve más tarde.`;
+      } else if (v && v.estado === 'confirmado') det += ` · El proveedor viene en camino a rellenarlo`;
+      list.append(el('li', {}, el('div', { class: 'mov' }, el('span', { class: `mov-ic ${d.state === 'disponible' ? 'in' : ''}` }, icon(d.state === 'mantenimiento' ? 'camion' : 'gota', 18)),
+        el('div', {}, el('b', { text: `${d.name} · ${d.location}` }), el('div', { class: 'small muted', text: det }))),
+      el('span', { class: `pill ${cls}`, text: txt })));
+    }
+  };
+  pintar(); estadoTimer = setInterval(pintar, 2500);
+  return box;
+}
+
 /* ---------------- Dispensar ---------------- */
 async function dispensar(args) {
   const box = card();
-  main.append(box);
+  main.append(box, estadoDispensadores());
   step1(box, (args[0] || '').toUpperCase());
 }
 function step1(box, prefill) {

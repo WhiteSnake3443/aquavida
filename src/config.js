@@ -67,13 +67,19 @@ module.exports = Object.freeze({
   // calientaCps = ganancia de calor natural del ambiente cuando el compresor está apagado (no hay calentador).
   COOLING: { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, minimo: 2.0, enfriaCps: 0.45, calientaCps: 0.015 },
   // Proveedor de agua (de prueba). Cuando el depósito principal baja del 20 % se le avisa por WhatsApp y correo (simulados).
-  // Los tiempos están acelerados para la demostración: responde en ~6 s y "llega" en ~45 s (en la vida real, minutos/horas).
+  // Tiempos reales: confirma por WhatsApp y llega en unos 40 minutos. En la demostración se puede «Adelantar la llegada».
+  // Al llegar: el dispensador entra en mantenimiento, el repartidor conecta la manguera (~12 s en la animación)
+  // y llena el depósito principal a 30 L/min; al llenarse, el sensor de nivel cierra la visita y sale de mantenimiento.
   LOW_LEVEL: 0.20,
   SUPPLIER: {
     nombre: 'Distribuidora Agua Clara (prueba)', canal: 'WhatsApp y correo',
     telefono: '+1 809 555 0142', correo: 'pedidos@aguaclara.test',
-    respuestaMs: 6000, llegadaMs: 45000, llegadaReal: '30 minutos',
+    respuestaMs: 8000, llegadaMs: 40 * 60e3, llegadaTexto: '40 minutos',
+    conexionMs: 12000, caudalMlS: 500,
   },
+  // Reabastecimiento programado cada semana (además de los avisos por nivel bajo).
+  // dias: 0 = domingo … 6 = sábado. Por defecto: lunes, miércoles y viernes a las 7:00 a. m.
+  REFILL_PLAN: { dias: [1, 3, 5], hora: 7, minuto: 0, texto: 'Lunes, miércoles y viernes a las 7:00 a. m.' },
   CODE_TTL_MS: 120e3,
   CODE_RESERVE_MS: 180e3,
 

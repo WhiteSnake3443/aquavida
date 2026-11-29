@@ -31,11 +31,12 @@ function init() {
     devices.set(d.id, new VirtualDevice(d.id, cfg.secrets.devices[d.id], onUplink, d));
     issueCode(d.id);
   }
-  // Cuando el proveedor "llega", rellena el depósito con el mismo comando firmado que usa el administrador.
-  prov.conectar((id) => adminCommand(id, 'reabastecer'));
+  // El proveedor actúa sobre el dispensador con los mismos comandos firmados que usa el administrador.
+  prov.conectar((id, action, extra) => adminCommand(id, action, extra),
+    (id) => db.q('SELECT location FROM dispensers WHERE id=?').get(id)?.location || '');
   setInterval(() => {
     for (const dev of devices.values()) dev.tick(0.2 * cfg.SIM_SPEED);
-    prov.tick();
+    prov.tick([...devices.keys()], (id) => devices.get(id).main);
     const now = Date.now();
     for (const [id, c] of codes) if (now > c.exp && devices.get(id).state !== 'dispensando') issueCode(id);
   }, 200).unref();
@@ -58,7 +59,7 @@ function onUplink(id, msg) {
       db.q('INSERT INTO audit(user_id,event,detail,created_at) VALUES(NULL,?,?,?)')
         .run('alerta_nivel_bajo', `${id}: depósito principal al ${Math.round(p.level_main * 100)} %`, now);
     }
-    prov.telemetria(id, p.level_main); // abre o cierra el aviso al proveedor
+    prov.telemetria(id, p.level_main, p.mantenimiento); // abre el aviso al proveedor o cierra la visita
   } else if (p.type === 'progreso') {
     db.q("UPDATE orders SET dispensed_ml=?, updated_at=? WHERE id=? AND dispenser_id=? AND status='dispensando'").run(p.ml, now, p.order, id);
   } else if (p.type === 'completado') {
@@ -79,7 +80,8 @@ function dispenserInfo(id) {
   // Niveles y temperatura en vivo del dispositivo (la base se actualiza con la telemetría cada 2 s).
   return { id: d.id, name: d.name, location: d.location, state: dev.state, level_main: dev.main,
     level_sec: dev.sec, temp: dev.temp, compresor: !!dev.comp, low_alert: dev.main < cfg.LOW_LEVEL, uses: d.uses, ml_total: d.ml_total,
-    aviso: prov.actual(id) };
+    mantenimiento: dev.maint ? dev.maint.motivo : null, llenando: dev.filling > 0,
+    aviso: prov.actual(id), proxima_visita: prov.datos().plan.proxima };
 }
 
 // El usuario escribe (o escanea) el código que muestra la pantalla del dispensador.
@@ -89,7 +91,8 @@ function reserve(code, userId) {
   if (!row || row.used || row.expires_at < now) return { ok: false, status: 404, error: 'Código inválido o vencido. Usa el código que aparece ahora en la pantalla.' };
   if (row.reserved_by && row.reserved_by !== userId) return { ok: false, status: 409, error: 'Otra persona está usando este dispensador. Espera un momento.' };
   const dev = devices.get(row.dispenser_id);
-  if (dev.state !== 'disponible') return { ok: false, status: 409, error: dev.state === 'dispensando' ? 'El dispensador está sirviendo agua. Espera un momento.' : 'El dispensador está fuera de servicio por nivel bajo.' };
+  if (dev.state !== 'disponible') return { ok: false, status: 409, error: dev.state === 'dispensando' ? 'El dispensador está sirviendo agua. Espera un momento.'
+    : dev.state === 'mantenimiento' ? `El dispensador está en mantenimiento (${dev.maint.motivo.toLowerCase()}). Vuelve en unos minutos.` : 'El dispensador está fuera de servicio por nivel bajo.' };
   const exp = now + cfg.CODE_RESERVE_MS;
   db.q('UPDATE pairing_codes SET reserved_by=?, expires_at=? WHERE code_hash=?').run(userId, exp, row.code_hash);
   const c = codes.get(row.dispenser_id);
@@ -105,6 +108,7 @@ function orderView(o) {
 const FAIL_TEXT = {
   nivel_insuficiente: 'El dispensador no tiene agua suficiente.', ocupado: 'El dispensador está ocupado.',
   autorizacion_vencida: 'La autorización venció.', firma_invalida: 'Error de seguridad con el dispensador.',
+  mantenimiento: 'El dispensador entró en mantenimiento.',
 };
 
 // Cobra el saldo y envía la autorización firmada al dispensador. Si el dispensador la rechaza, reembolsa.
@@ -164,11 +168,21 @@ function refund(orderId, reason) {
   });
 }
 
-function adminCommand(id, action) {
+function adminCommand(id, action, extra = {}) {
   const dev = devices.get(id);
   if (!dev) return false;
-  return dev.command(sign(cfg.secrets.devices[id], { type: 'comando', action, dispenser: id, nonce: sec.tok(16), exp: Date.now() + 30e3 }));
+  return dev.command(sign(cfg.secrets.devices[id], { ...extra, type: 'comando', action, dispenser: id, nonce: sec.tok(16), exp: Date.now() + 30e3 }));
 }
+
+// Acciones de los botones (administrador, modelo 3D y simulador): todas pasan por comandos firmados.
+const ACCIONES = {
+  reabastecer: (id) => { const ok = adminCommand(id, 'reabastecer'); if (ok) prov.llenadoManual(id, devices.get(id).maint?.motivo); return ok; },
+  'nivel-bajo': (id) => adminCommand(id, 'nivel_bajo'),
+  mantenimiento: (id) => adminCommand(id, 'mantenimiento_on', { motivo: 'Mantenimiento técnico: limpieza y revisión del equipo' }),
+  'fin-mantenimiento': (id) => adminCommand(id, 'mantenimiento_off'),
+  adelantar: (id) => (devices.has(id) ? !!prov.adelantar(id, devices.get(id).main) : false), // el proveedor llega ya
+};
+function accion(id, nombre) { const fn = ACCIONES[nombre]; return fn ? fn(id) : false; }
 
 // Información pública que muestra la pantalla del dispensador (sin datos de usuarios).
 function screenInfo(id) {
@@ -184,4 +198,4 @@ function screenInfo(id) {
   };
 }
 
-module.exports = { init, reserve, createOrder, orderView, screenInfo, dispenserInfo, adminCommand, list: () => [...devices.keys()], proveedor: prov };
+module.exports = { init, reserve, createOrder, orderView, screenInfo, dispenserInfo, adminCommand, accion, list: () => [...devices.keys()], proveedor: prov };

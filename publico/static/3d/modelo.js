@@ -184,6 +184,9 @@ const CONFIG = {
     { id: 'servidor', corto: 'Servidor (API)', nombre: 'Servidor AquaVida (API + base de datos)', cat: 'Interfaz y usuario', costo: 0, estado: 'Software',
       que: 'Valida la sesión y el saldo, autoriza la dispensación y guarda los registros que envía el ESP32: usos, litros, nivel, temperatura y botellas evitadas.',
       specs: ['API con autenticación de usuarios', 'Base de datos de transacciones y lecturas', 'Contador comunitario en tiempo real'] },
+    { id: 'toma', corto: 'Toma de llenado', nombre: 'Toma de llenado con conexión rápida', cat: 'Hidráulica', costo: 0, estado: 'Propuesta',
+      que: 'Entrada lateral del depósito principal donde el proveedor conecta su manguera para rellenarlo desde afuera, sin abrir el equipo ni tocar el agua. Tiene tapa contra polvo y válvula de cierre; el sensor ultrasónico indica cuándo está lleno.',
+      specs: ['Acople rápido de ¾″ grado alimenticio', 'Tapa antipolvo y válvula de bola', 'Se usa en las visitas programadas y en los avisos por nivel bajo', 'Propuesta: no está incluida en el presupuesto'] },
     { id: 'proveedor', corto: 'Proveedor de agua', nombre: 'Proveedor de agua (aviso automático)', cat: 'Interfaz y usuario', costo: 0, estado: 'Servicio externo',
       que: 'Cuando el sensor de nivel marca menos del 20 % en el depósito principal, el ESP32 lo reporta al servidor y el servidor le envía al proveedor un aviso por WhatsApp y correo con el dispensador, el edificio y los litros que faltan. El proveedor confirma, llega y rellena el depósito; el aviso se cierra solo cuando el sensor vuelve a marcar lleno.',
       specs: ['Aviso automático al bajar del 20 % (umbral configurable)', 'Mensaje con dispensador, ubicación, nivel y litros faltantes', 'Estados: enviado → confirmado → reabastecido', 'Lo ve el administrador en su panel'] },
@@ -342,7 +345,7 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0xcfe8ff, 0.6); fill.position.set(-10, 8, -6); scene.add(fill);
 
 const floorMat = new THREE.MeshStandardMaterial({ color: 0xd3dfe2, roughness: 0.95 });
-const floor = new THREE.Mesh(new THREE.CircleGeometry(20, 64), floorMat);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 96), floorMat); // amplio: por aquí llega el camión del proveedor
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const grid = new THREE.GridHelper(40, 40, 0xbfcfd3, 0xbfcfd3);
 grid.material.transparent = true; grid.material.opacity = 0.5; grid.position.y = 0.002; scene.add(grid);
@@ -464,6 +467,16 @@ let water1;
   g.add(mk(BX(3.2, 0.1, 3.1), M.lid, T1.x, T1.y0 + T1.h + 0.05, 0));
   g.add(mk(CY(0.3, 0.14), M.blueCap, -1.75, T1.y0 + T1.h + 0.17, 0.6));
   const outlet = mk(CY(0.08, 0.16), M.white, 0.69, 8.3, -0.9); outlet.rotation.z = Math.PI / 2; g.add(outlet);
+}
+/* ===== Toma de llenado (por aquí el proveedor conecta la manguera) ===== */
+const INLET = new THREE.Vector3(-3.42, 8.55, 0.6);
+{
+  const g = makePart('toma', [-1.6, 3.0, 0]);
+  const pipe = mk(CY(0.12, 0.95, 16), M.white, -2.95, 8.55, 0.6); pipe.rotation.z = Math.PI / 2; g.add(pipe);   // atraviesa el panel
+  const ring = mk(CY(0.2, 0.18, 18), M.brass, -3.32, 8.55, 0.6); ring.rotation.z = Math.PI / 2; g.add(ring);   // acople rápido
+  const cap = mk(CY(0.17, 0.12, 18), M.blueCap, -3.46, 8.55, 0.6); cap.rotation.z = Math.PI / 2; g.add(cap);   // tapa antipolvo
+  g.add(mk(BX(0.08, 0.5, 0.08), M.red, -3.05, 8.85, 0.6));                                                    // palanca de la válvula
+  g.add(mk(BX(0.06, 0.5, 0.5), M.dark, -2.83, 8.55, 0.6));                                                     // brida en el panel
 }
 /* ===== Sensor ultrasónico (nivel 1) ===== */
 const US = new THREE.Vector3(-0.2, 10.85, -0.8);
@@ -695,7 +708,7 @@ const SUP = { estado: '', llega: 0, paint: null };
   const cv = canvasTex(300, 190);
   SUP.paint = () => {
     const c = cv.ctx; c.clearRect(0, 0, 300, 190);
-    const col = { enviado: '#f2a516', confirmado: '#22a565', reabastecido: '#0a8ea5' }[SUP.estado] || '#9fb3bb';
+    const col = { enviado: '#f2a516', confirmado: '#22a565', en_sitio: '#1d6fb8', reabastecido: '#0a8ea5' }[SUP.estado] || '#9fb3bb';
     // tarjeta
     c.fillStyle = '#ffffff'; c.strokeStyle = col; c.lineWidth = 6;
     c.beginPath(); c.roundRect(6, 6, 288, 178, 22); c.fill(); c.stroke();
@@ -709,7 +722,8 @@ const SUP = { estado: '', llega: 0, paint: null };
     c.restore();
     c.textAlign = 'left'; c.fillStyle = '#0c3346'; c.font = '800 25px "Baloo 2", system-ui'; c.fillText('Proveedor', 140, 56);
     c.font = '600 15px "Baloo 2", system-ui'; c.fillStyle = '#4d7180'; c.fillText('WhatsApp + correo', 140, 78);
-    const txt = { enviado: 'Aviso recibido', confirmado: SUP.llega ? `En camino · ${SUP.llega} s` : 'En camino', reabastecido: 'Depósito lleno' }[SUP.estado] || 'Sin avisos';
+    const mm = `${Math.floor(SUP.llega / 60)}:${String(SUP.llega % 60).padStart(2, '0')}`;
+    const txt = { enviado: 'Aviso recibido', confirmado: SUP.llega ? `En camino · ${mm}` : 'En camino', en_sitio: 'Rellenando', reabastecido: 'Depósito lleno' }[SUP.estado] || 'Sin avisos';
     c.fillStyle = col; c.beginPath(); c.roundRect(24, 116, 252, 46, 23); c.fill();
     c.fillStyle = '#ffffff'; c.font = '800 21px "Baloo 2", system-ui'; c.textAlign = 'center'; c.fillText(txt, 150, 146);
     cv.tex.needsUpdate = true;
@@ -718,6 +732,174 @@ const SUP = { estado: '', llega: 0, paint: null };
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cv.tex, transparent: true, toneMapped: false }));
   sp.position.copy(SUPPLIER); sp.scale.set(2.6, 1.65, 1); g.add(sp);
   parts.proveedor.anchorFixed = SUPPLIER.clone().add(new THREE.Vector3(0, 1.0, 0));
+}
+
+/* ===== Visita del proveedor: camión cisterna, repartidor y manguera =====
+   Llega el camión → baja el repartidor → camina con la manguera → la conecta en la toma de llenado →
+   el depósito principal se llena (el nivel lo da el sensor) → desconecta → vuelve al camión → se va.
+   Las fases duran ~12 s hasta conectar, lo mismo que espera el servidor antes de empezar a llenar. */
+const TRUCK_Z = 7.4, TRUCK_PARK = -15.5, TRUCK_IN = -70, TRUCK_OUT = 75;
+const VIS = { fase: '', t: 0, salir: false, curveKey: '', curve: null };
+const truck = new THREE.Group(); truck.visible = false; truck.position.set(TRUCK_IN, 0, TRUCK_Z); scene.add(truck);
+const truckWheels = [];
+const person = new THREE.Group(); person.visible = false; scene.add(person);
+const PB = {};
+{
+  const white = std(0xf5f7f8, 0.1, 0.45), blue = std(0x1d6fb8, 0.15, 0.45), tankMat = std(0xdfe7ea, 0.75, 0.28);
+  const glass = std(0x1b3a4f, 0.3, 0.15), tire = std(0x15191b, 0, 0.9), rimM = std(0xbfc6ca, 0.8, 0.3);
+  truck.add(mk(BX(15.6, 0.7, 5.0), M.dark, -0.6, 1.95, 0));                         // chasis
+  truck.add(mk(BX(4.4, 4.8, 5.6), white, 5.3, 4.65, 0));                            // cabina (frente = +x)
+  truck.add(mk(BX(0.12, 2.0, 4.9), glass, 7.52, 5.6, 0));                           // parabrisas
+  for (const z of [-2.81, 2.81]) truck.add(mk(BX(2.4, 1.7, 0.08), glass, 5.7, 5.7, z));
+  truck.add(mk(BX(4.42, 0.55, 5.62), blue, 5.3, 3.0, 0));                           // franja azul
+  truck.add(mk(BX(0.5, 0.25, 2.6), std(0xff9f1a, 0.1, 0.4, { emissive: 0xff8a00, emissiveIntensity: 0.7 }), 5.3, 7.2, 0)); // baliza
+  for (const z of [-1.9, 1.9]) truck.add(mk(BX(0.15, 0.5, 0.9), std(0xfff4c2, 0, 0.3, { emissive: 0xfff0b0, emissiveIntensity: 0.9 }), 7.56, 3.4, z));
+  truck.add(mk(BX(0.35, 0.6, 5.4), M.dark, 7.62, 2.4, 0));                          // parachoques
+  const tk = mk(CY(2.35, 9.4, 32), tankMat, -2.6, 4.75, 0); tk.rotation.z = Math.PI / 2; truck.add(tk); // cisterna
+  for (const x of [-7.3, 2.1]) { const m = mk(CY(2.37, 0.25, 32), blue, x, 4.75, 0); m.rotation.z = Math.PI / 2; truck.add(m); }
+  for (const x of [-5.6, 0.4]) { const m = mk(CY(2.43, 0.35, 32), blue, x, 4.75, 0); m.rotation.z = Math.PI / 2; truck.add(m); }
+  truck.add(mk(BX(1.6, 0.45, 1.2), M.dark, -2.6, 7.2, 0));                          // escotilla
+  const reel = mk(CY(0.9, 0.55, 20), M.dark, -4.6, 2.95, -2.6); reel.rotation.x = Math.PI / 2; truck.add(reel); // carrete de manguera
+  // Rótulo en el costado que mira al dispensador
+  const cv = canvasTex(560, 170);
+  const paint = () => { const c = cv.ctx; c.clearRect(0, 0, 560, 170);
+    c.fillStyle = '#1d6fb8'; c.beginPath(); c.moveTo(56, 22); c.bezierCurveTo(84, 58, 92, 76, 92, 92); c.arc(56, 92, 36, 0, Math.PI); c.bezierCurveTo(20, 76, 28, 58, 56, 22); c.fill();
+    c.font = '800 66px "Baloo 2", system-ui'; c.fillText('Agua Clara', 112, 92);
+    c.font = '600 30px "Baloo 2", system-ui'; c.fillStyle = '#0c3346'; c.fillText('Agua potable · reabastecimiento', 114, 138); cv.tex.needsUpdate = true; };
+  paint(); repaintStatic.push(paint);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 2.0), new THREE.MeshBasicMaterial({ map: cv.tex, transparent: true, toneMapped: false }));
+  sign.position.set(-2.6, 4.9, -2.42); sign.rotation.y = Math.PI; truck.add(sign);
+  // Ruedas (giran según la distancia recorrida)
+  for (const x of [5.0, -3.4, -5.4]) for (const z of [-2.45, 2.45]) {
+    const piv = new THREE.Group(); piv.position.set(x, 1.3, z);
+    const w = mk(CY(1.3, 0.8, 24), tire); w.rotation.x = Math.PI / 2; piv.add(w);
+    const r = mk(CY(0.6, 0.84, 16), rimM); r.rotation.x = Math.PI / 2; piv.add(r);
+    piv.add(mk(BX(0.25, 1.0, 0.86), rimM));                                          // radio: se nota el giro
+    truck.add(piv); truckWheels.push(piv);
+  }
+  // Repartidor (mira hacia +x; derecha = +z). Piernas y brazos con pivote para caminar y alcanzar la toma.
+  const skin = std(0xc98b5e, 0, 0.7), shirt = std(0x1d6fb8, 0, 0.7), pants = std(0x2b3640, 0, 0.8), boot = std(0x1c1f22, 0, 0.8);
+  const vest = std(0xd4f53a, 0, 0.5, { emissive: 0x5a6a00, emissiveIntensity: 0.25 });
+  for (const z of [-0.42, 0.42]) {
+    const hip = new THREE.Group(); hip.position.set(0, 4.2, z);
+    hip.add(mk(BX(0.62, 3.9, 0.62), pants, 0, -1.95, 0)); hip.add(mk(BX(1.05, 0.4, 0.72), boot, 0.18, -3.95, 0));
+    person.add(hip); PB[z < 0 ? 'legL' : 'legR'] = hip;
+  }
+  person.add(mk(BX(1.25, 3.2, 1.9), shirt, 0, 5.8, 0));
+  person.add(mk(BX(1.32, 1.0, 1.96), vest, 0, 6.3, 0));                              // chaleco reflectivo
+  person.add(mk(BX(0.5, 0.4, 0.5), skin, 0, 7.55, 0));
+  person.add(mk(new THREE.SphereGeometry(0.62, 20, 16), skin, 0, 8.25, 0));
+  person.add(mk(new THREE.SphereGeometry(0.66, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirt, 0, 8.42, 0)); // gorra
+  person.add(mk(BX(0.75, 0.1, 0.95), shirt, 0.62, 8.46, 0));                         // visera
+  for (const z of [-1.1, 1.1]) {
+    const sh = new THREE.Group(); sh.position.set(0, 7.1, z);
+    sh.add(mk(BX(0.46, 3.0, 0.46), shirt, 0, -1.5, 0)); sh.add(mk(new THREE.SphereGeometry(0.3, 12, 10), skin, 0, -3.1, 0));
+    person.add(sh); PB[z < 0 ? 'armL' : 'armR'] = sh;
+  }
+}
+const hoseMat = std(0x0f3550, 0.15, 0.55);
+let hoseMesh = null;
+const nozzle = mk(CY(0.17, 0.6, 14), M.brass); nozzle.visible = false; scene.add(nozzle);
+const flowDots = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7fdcff, toneMapped: false })); m.visible = false; scene.add(m); return m; });
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+function moveTruck(x) {
+  const d = x - truck.position.x; truck.position.x = x;
+  for (const w of truckWheels) w.rotation.z -= d / 1.3;
+}
+function handPos(out) { person.updateMatrixWorld(true); return PB.armR.localToWorld(out.set(0, -3.1, 0)); }
+function aimArm(arm, target, k) {   // el brazo (cuelga hacia -y) apunta a un punto del mundo
+  const local = person.worldToLocal(target.clone()).sub(arm.position).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), local);
+  arm.quaternion.slerp(q, k);
+}
+function setHose(end) {
+  const reel = truck.localToWorld(tmpA.set(-4.6, 2.95, -2.95)).clone();
+  const key = `${reel.x.toFixed(2)},${end.x.toFixed(2)},${end.y.toFixed(2)},${end.z.toFixed(2)}`;
+  if (key === VIS.curveKey) return; VIS.curveKey = key;
+  const foot = new THREE.Vector3(end.x - 1.4, 0.22, end.z + 1.3);
+  const pts = [reel, new THREE.Vector3(reel.x + 0.5, 0.22, reel.z - 1.3), reel.clone().lerp(foot, 0.5).setY(0.22), foot,
+    new THREE.Vector3(end.x - 0.8, Math.max(0.5, end.y * 0.5), end.z + 0.6), end.clone()];
+  VIS.curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  if (hoseMesh) { scene.remove(hoseMesh); hoseMesh.geometry.dispose(); }
+  hoseMesh = new THREE.Mesh(new THREE.TubeGeometry(VIS.curve, 72, 0.14, 8, false), hoseMat); hoseMesh.castShadow = true; scene.add(hoseMesh);
+  nozzle.visible = true; nozzle.position.copy(end);
+  const t = VIS.curve.getTangentAt(1); nozzle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t);
+}
+function hideHose() { if (hoseMesh) { scene.remove(hoseMesh); hoseMesh.geometry.dispose(); hoseMesh = null; } nozzle.visible = false; VIS.curveKey = ''; flowDots.forEach((m) => { m.visible = false; }); }
+const SPOT = new THREE.Vector3(-6.2, 0, 1.0);
+const doorPos = () => new THREE.Vector3(truck.position.x + 5.0, 0, TRUCK_Z - 3.5);
+const DUR = { llega: 6, baja: 0.8, camina: 3.6, conecta: 1.6, desconecta: 1.4, regresa: 3.6, sube: 0.6, sale: 6 };
+// Cada fase guarda su hora de inicio: la animación va con el reloj (aunque el equipo dibuje pocos cuadros
+// o la pestaña haya estado oculta) y queda alineada con la hora de llegada que da el servidor.
+function faseVis(f, t0 = performance.now()) { VIS.fase = f; VIS.t0 = t0; VIS.t = (performance.now() - t0) / 1000; }
+function placePerson(from, to, k, walking) {
+  person.position.copy(from).lerp(to, k);
+  const dir = tmpB.copy(to).sub(from);
+  if (dir.lengthSq() > 1e-4) person.rotation.y = Math.atan2(-dir.z, dir.x);
+  const sw = walking ? Math.sin(VIS.t * 7.5) * 0.55 : 0;
+  PB.legL.rotation.z = sw; PB.legR.rotation.z = -sw;
+  PB.armL.rotation.set(0, 0, -sw * 0.8); if (!VIS.holding) PB.armR.rotation.set(0, 0, sw * 0.8);
+}
+// Empieza la visita (o la retoma si la página se abrió con el proveedor ya llenando)
+function startVisita(yaLlenando, llegoHaceS = 0) {
+  VIS.salir = false; truck.visible = true;
+  if (yaLlenando || llegoHaceS >= 12) {
+    moveTruck(TRUCK_PARK); person.visible = true; person.position.copy(SPOT); person.rotation.y = 0;
+    VIS.holding = true; aimArm(PB.armR, INLET, 1); setHose(INLET); faseVis('llena');
+  } else { moveTruck(TRUCK_IN); faseVis('llega', performance.now() - Math.max(0, llegoHaceS) * 1000); }
+  if (!S.running && !S.manual) camTo('abasto');
+}
+function updateVisita() {
+  // avanza las fases que ya terminaron según el reloj (varias por cuadro si hace falta)
+  for (let i = 0; i < 9 && VIS.fase; i++) {
+    const antes = VIS.fase, t0 = VIS.t0;
+    VIS.t = (performance.now() - VIS.t0) / 1000;
+    pasoVisita();
+    if (VIS.fase === antes) break;
+    // la siguiente fase empieza donde terminó la anterior (si la anterior no tenía duración fija, empieza ahora)
+    VIS.t0 = DUR[antes] ? Math.min(performance.now(), t0 + DUR[antes] * 1000) : performance.now();
+  }
+}
+function pasoVisita() {
+  const dt = 0.3; const k = (d) => Math.min(1, VIS.t / d); const io = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+  switch (VIS.fase) {
+    case 'llega': moveTruck(TRUCK_IN + (TRUCK_PARK - TRUCK_IN) * (1 - (1 - k(DUR.llega)) ** 3)); if (k(DUR.llega) >= 1) faseVis('baja'); break;
+    case 'baja':
+      person.visible = true; VIS.holding = false; placePerson(doorPos(), SPOT, 0, false); setHose(handPos(tmpA).clone());
+      if (k(DUR.baja) >= 1) faseVis('camina'); break;
+    case 'camina':
+      placePerson(doorPos(), SPOT, io(k(DUR.camina)), true); setHose(handPos(tmpA).clone());
+      if (k(DUR.camina) >= 1) { person.rotation.y = 0; faseVis(VIS.salir ? 'regresa' : 'conecta'); } break;
+    case 'conecta': {
+      VIS.holding = true; placePerson(SPOT, SPOT, 0, false); aimArm(PB.armR, INLET, Math.min(1, dt * 5));
+      const e = io(k(DUR.conecta)); setHose(handPos(tmpA).clone().lerp(INLET, e));
+      if (k(DUR.conecta) >= 1) faseVis(VIS.salir ? 'desconecta' : 'llena'); break;
+    }
+    case 'llena':
+      aimArm(PB.armR, INLET, 1); setHose(INLET);
+      // el agua viaja por la manguera mientras el depósito se llena
+      flowDots.forEach((m, i) => { m.visible = !!VIS.curve; if (VIS.curve) m.position.copy(VIS.curve.getPointAt((VIS.t * 0.55 + i / flowDots.length) % 1)); });
+      if (VIS.salir) { flowDots.forEach((m) => { m.visible = false; }); faseVis('desconecta'); }
+      break;
+    case 'desconecta': {
+      const e = io(k(DUR.desconecta)); PB.armR.quaternion.slerp(new THREE.Quaternion(), Math.min(1, dt * 4));
+      setHose(INLET.clone().lerp(handPos(tmpA), e));
+      if (k(DUR.desconecta) >= 1) { VIS.holding = false; faseVis('regresa'); } break;
+    }
+    case 'regresa': placePerson(SPOT, doorPos(), io(k(DUR.regresa)), true); setHose(handPos(tmpA).clone()); if (k(DUR.regresa) >= 1) faseVis('sube'); break;
+    case 'sube': person.visible = false; hideHose(); if (k(DUR.sube) >= 1) faseVis('sale'); break;
+    case 'sale': {
+      const e = k(DUR.sale) ** 2; moveTruck(TRUCK_PARK + (TRUCK_OUT - TRUCK_PARK) * e);
+      if (k(DUR.sale) >= 1) { truck.visible = false; faseVis(''); if (!S.running && !S.manual) camTo('general'); }
+      break;
+    }
+  }
+}
+// Sincroniza la animación con la visita del proveedor (plataforma, demo o simulación local)
+function verVisita(a, llenando) {
+  const enSitio = !!(a && a.estado === 'en_sitio');
+  if (enSitio && !VIS.fase) startVisita(!a.conectando && !!llenando, a.llego ? (Date.now() - a.llego) / 1000 : 0);
+  else if (!enSitio && VIS.fase && !VIS.salir && !['regresa', 'sube', 'sale'].includes(VIS.fase)) VIS.salir = true;
 }
 
 /* ===== Sistema de enfriamiento (acoplado al depósito secundario) ===== */
@@ -1168,8 +1350,10 @@ function drawScreen(t) {
   wifiIcon(c, 608, 32, '#7fe0f0');
   c.textBaseline = 'alphabetic';
 
-  const sc = S.screen;
-  if (sc === 'idle') scrIdle(c, t);
+  // En mantenimiento la pantalla lo avisa (salvo que esté terminando una venta)
+  const sc = S.maint && !S.running && !(S.live && LIVE.phase === 'dispensing') ? 'maint' : S.screen;
+  if (sc === 'maint') scrMaint(c, t);
+  else if (sc === 'idle') scrIdle(c, t);
   else if (sc === 'oos') scrOOS(c, t);
   else if (sc === 'qr') scrQR(c, t);
   else if (sc === 'select') scrSelect(c, t);
@@ -1189,6 +1373,27 @@ function drawScreen(t) {
     } else S.tap = null;
   }
   SCR.tex.needsUpdate = true;
+}
+// Pantalla «En mantenimiento»: llave, motivo y, si el proveedor está rellenando, el nivel subiendo.
+function scrMaint(c, t) {
+  rr(c, 28, 66, 584, 392, 24, '#ffffff');
+  // llave inglesa
+  c.save(); c.translate(120, 190); c.rotate(-0.6 + Math.sin(t * 2) * 0.06);
+  c.fillStyle = '#f2a516'; c.beginPath(); c.roundRect(-14, -10, 28, 120, 12); c.fill();
+  c.beginPath(); c.arc(0, -22, 40, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#ffffff'; c.beginPath(); c.roundRect(-14, -66, 28, 46, 6); c.fill();
+  c.restore();
+  txt(c, 'En mantenimiento', 210, 150, FNT(800, 40), D.ink);
+  const filling = S.llenando, enSitio = SUP.estado === 'en_sitio';
+  c.font = FNT(600, 20); c.fillStyle = D.ink2;
+  wrapText(c, enSitio ? (filling ? 'El proveedor está llenando el depósito principal con la manguera.' : 'Llegó el proveedor de agua: está conectando la manguera.') : (S.maint || ''), 210, 186, 380, 26);
+  if (enSitio) {
+    const f = Math.max(0, Math.min(1, S.tank1));
+    rr(c, 210, 262, 370, 26, 13, '#e6f1f5'); rr(c, 212, 264, Math.max(22, 366 * f), 22, 11, '#1f9fd0');
+    txt(c, `Depósito principal ${f0(f * 100)} %`, 210, 316, FNT(700, 20), D.ink);
+  }
+  rr(c, 52, 366, 536, 70, 18, '#fff4dc');
+  txt(c, 'No se puede comprar por ahora. Vuelve en unos minutos.', 76, 408, FNT(700, 19), '#8a5300');
 }
 function ecoCard(c, x, y, w, h, t, period, big = 64) {
   const msgs = CONFIG.mensajesEco; const idx = Math.floor(t / period) % msgs.length; const ph = (t % period) / period;
@@ -1469,23 +1674,38 @@ function physics(dt) {
   if (sensorTimers.tp > 3) { sensorTimers.tp = 0; sensorPulse.tp = 1; }
   // Alerta de nivel bajo → aviso al proveedor. Con plataforma (o demo) conectada, el aviso lo maneja el servidor
   // y aquí sólo se refleja (verAviso); sin conexión se simula localmente con los mismos pasos.
-  if (!S.platform && !S.live) avisoLocal();
+  if (!S.platform && !S.live) avisoLocal(dt);
 }
+// Simulación local (modelo suelto, sin plataforma): mismos pasos y tiempos que el servidor.
 let LOCAL_AV = null;
-function avisoLocal() {
-  if (S.tank1 < H.umbralNivelBajo && !S.alertSent) { S.alertSent = true; LOCAL_AV = { id: 'local' + simT, estado: 'enviado', nivel: S.tank1, t0: simT }; }
+const LOCAL_MOTIVO = 'Reabastecimiento: el proveedor está llenando el depósito';
+function avisoLocal(dt) {
+  const now = Date.now();
+  if (S.tank1 < H.umbralNivelBajo && !S.alertSent && !LOCAL_AV) { S.alertSent = true; LOCAL_AV = { id: 'local' + now, tipo: 'aviso', estado: 'enviado', nivel: S.tank1, creado: now }; }
   if (S.tank1 >= H.umbralNivelBajo + 0.02 && S.alertSent) S.alertSent = false;
   const a = LOCAL_AV;
   if (a) {
-    if (a.estado === 'enviado' && simT - a.t0 > 6) { a.estado = 'confirmado'; a.eta = simT + 45; }
-    if (a.estado === 'confirmado') { a.llega_en_s = Math.max(0, Math.round(a.eta - simT)); if (simT >= a.eta) { S.refilling = true; a.estado = 'reabastecido'; a.t1 = simT; } }
-    if (a.estado !== 'reabastecido' && S.tank1 >= 0.9) { a.estado = 'reabastecido'; a.t1 = simT; }
-    if (a.estado === 'reabastecido' && simT - a.t1 > 20) LOCAL_AV = null;
+    if (a.estado === 'enviado' && now - a.creado > 8000) { a.estado = 'confirmado'; a.llega = now + 40 * 60e3; }
+    if (a.estado === 'confirmado') { a.llega_en_s = Math.max(0, Math.round((a.llega - now) / 1000)); if (now >= a.llega) localLlegar(a, now); }
+    if (a.estado === 'en_sitio') {
+      a.conectando = now - a.llego < 12000; S.llenando = !a.conectando && S.tank1 < 1;
+      if (S.llenando) S.tank1 = Math.min(1, S.tank1 + 0.02 * dt); // ~30 L/min con la manguera (25 L en ~50 s)
+      if (!a.conectando && S.tank1 >= 1) { a.estado = 'reabastecido'; a.reabastecido = now; S.llenando = false; if (S.maint === LOCAL_MOTIVO) S.maint = null; }
+    }
+    if (a.estado === 'reabastecido' && now - a.reabastecido > 25000) LOCAL_AV = null;
   }
-  verAviso(LOCAL_AV);
+  verAviso(LOCAL_AV, { llenando: S.llenando });
 }
-// Refleja en el modelo el aviso al proveedor: paquete ESP32 → servidor → proveedor, y la respuesta del proveedor.
-function verAviso(a) {
+function localLlegar(a, now) { a.estado = 'en_sitio'; a.llego = now; a.conectando = true; S.maint = LOCAL_MOTIVO; }
+function localAdelantar() {
+  const now = Date.now();
+  if (!LOCAL_AV || LOCAL_AV.estado === 'reabastecido') LOCAL_AV = { id: 'local' + now, tipo: 'adelantada', estado: 'confirmado', nivel: S.tank1, creado: now, llega: now };
+  if (LOCAL_AV.estado !== 'en_sitio') localLlegar(LOCAL_AV, now);
+}
+// Refleja en el modelo el aviso al proveedor (paquete ESP32 → servidor → proveedor, y su respuesta)
+// y la visita: el camión llega, el repartidor conecta la manguera y el depósito se llena.
+function verAviso(a, extra = {}) {
+  verVisita(a, extra.llenando);
   const est = a ? a.estado : '';
   if (a && a.id !== SUP.id) { SUP.id = a.id; SUP.estado = ''; } // aviso nuevo
   if (est !== SUP.estado) {
@@ -1497,11 +1717,14 @@ function verAviso(a) {
       avisoCaption('Aviso enviado al proveedor', `El sensor marcó ${pctTxt} en el depósito principal. El ESP32 lo reportó al servidor y el servidor le escribió al proveedor (WhatsApp y correo). El administrador lo ve en su panel.`);
     } else if (est === 'confirmado') {
       sendPacket(SUPPLIER, CLOUD, 0x4cc68c, 1.1);
-      addLog({ alert: true, text: 'El proveedor confirmó el aviso: va en camino a reabastecer' });
-      avisoCaption('El proveedor confirmó', 'Respondió que va en camino. El panel de administración muestra la hora estimada de llegada.');
+      addLog({ alert: true, text: 'El proveedor confirmó el aviso: va en camino con el camión (llega en ~40 min)' });
+      avisoCaption('El proveedor va en camino', 'Confirmó por WhatsApp: llega en unos 40 minutos. Si no quieres esperar, usa «Adelantar llegada».');
+    } else if (est === 'en_sitio') {
+      addLog({ alert: true, text: `Llegó el proveedor (${a.tipo === 'programada' ? 'visita programada' : a.tipo === 'adelantada' ? 'visita adelantada' : 'por el aviso'}): dispensador en mantenimiento mientras rellena` });
+      avisoCaption('Llegó el proveedor de agua', 'El dispensador entra en mantenimiento. El repartidor conecta la manguera en la toma de llenado y el sensor ultrasónico mide cómo sube el nivel.');
     } else if (est === 'reabastecido') {
-      addLog({ alert: true, text: 'Depósito principal reabastecido: el aviso al proveedor se cerró' });
-      avisoCaption('Depósito reabastecido', 'El sensor volvió a marcar lleno y el aviso al proveedor se cerró solo.');
+      addLog({ alert: true, text: 'Depósito principal lleno: el proveedor desconectó la manguera y el dispensador vuelve a vender' });
+      avisoCaption('Depósito reabastecido', 'El sensor marcó lleno: se cerró la visita, terminó el mantenimiento y el dispensador vuelve a vender.');
     }
     SUP.estado = est;
   }
@@ -1510,8 +1733,9 @@ function verAviso(a) {
 }
 function avisoCaption(title, text) {
   if (S.running || S.manual || (S.live && LIVE.phase === 'dispensing')) return; // no interrumpe una explicación ni una venta
-  $('#capStep').textContent = 'Aviso al proveedor'; $('#capTitle').textContent = title; $('#capText').textContent = text;
-  camTo(title.startsWith('Depósito') ? 'general' : 'aviso'); // la cámara muestra el ESP32, el servidor y el proveedor
+  $('#capStep').textContent = 'Proveedor de agua'; $('#capTitle').textContent = title; $('#capText').textContent = text;
+  // la cámara muestra el aviso (ESP32 → servidor → proveedor) o la visita (camión y toma de llenado)
+  if (!title.startsWith('Depósito') && !title.startsWith('No se pudo')) camTo(title.startsWith('Llegó') || VIS.fase ? 'abasto' : 'aviso');
 }
 function physicsDemo(dt) {
   if (S.active.bomba1) {
@@ -1575,6 +1799,7 @@ function tapAt(x, y) { S.tap = { x, y, t0: performance.now() }; }
 
 async function runCycle(ml) {
   if (S.running) return;
+  if (S.maint) { $('#capStep').textContent = 'Mantenimiento'; $('#capTitle').textContent = 'El dispensador está en mantenimiento'; $('#capText').textContent = 'No vende mientras dure. Termina el mantenimiento (o espera a que el proveedor llene el depósito) para comprar.'; return; }
   if (S.tank1 < 0.05) { S.screen = 'oos'; $('#capStep').textContent = 'Alerta'; $('#capTitle').textContent = 'Depósito principal vacío'; $('#capText').textContent = 'El ESP32 bloquea la venta hasta reabastecer. Usa «Reabastecer».'; return; }
   S.running = true; refreshButtons();
   try {
@@ -1755,6 +1980,7 @@ const CAMS = {
   flow: { p: [2.8, 4.8, 6.2], t: [-1.0, 3.3, 0.6] },
   cooling: { p: [8.8, 5.2, 7.6], t: [0.8, 3.2, 0.1] },
   aviso: { p: [10.5, 15.5, 18.5], t: [3.0, 11.6, 0.4] }, // ESP32 → servidor → proveedor
+  abasto: { p: [6.5, 19.0, 40.0], t: [-6.5, 1.0, 2.5] }, // camión del proveedor y la toma de llenado (arriba del recuadro)
 };
 let camGoal = null;
 function camTo(name) { if (!UI.guide) return; const c = CAMS[name]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) }; }
@@ -1878,6 +2104,7 @@ function frame(now) {
   // En el modo presentación la simulación se congela en cada pausa y se adelanta (×6) al saltar pasos.
   const dt = S.paused ? 0 : dtR * S.speed * (S.ff ? 6 : 1); const t = now / 1000;
   physics(dt); pumpWaiters();
+  updateVisita(); // la visita del proveedor va con el reloj real
 
   // niveles
   water1.scale.y = Math.max(0.0001, S.tank1 * T1.innerH);
@@ -2054,7 +2281,9 @@ function refreshButtons() {
   volGrp.querySelectorAll('button').forEach(b => {
     b.disabled = S.live ? (LIVE.buying || LIVE.phase === 'dispensing' || LIVE.phase === 'oos') : (S.running && !S.choice);
     b.title = S.live ? `Comprar ${b.dataset.ml} mL con tu saldo de prueba (requiere sesión en la app)` : `Simular la compra de ${b.dataset.ml} mL`;
+    if (S.maint) { b.disabled = true; b.title = 'El dispensador está en mantenimiento: no vende hasta terminar'; }
   });
+  refreshSimButtons();
 }
 setInterval(refreshButtons, 300);
 $('#btnAuto').addEventListener('click', e => {
@@ -2069,20 +2298,40 @@ async function simNivel(accion) {
     try {
       if (!LIVE.csrf && !BRIDGE) await liveSession();
       const r = await livePost(`/api/simulador/dispensadores/${encodeURIComponent(LIVE.id)}/${accion}`, {});
-      if (r.dispenser) { S.tank1 = r.dispenser.level_main; verAviso(r.dispenser.aviso || null); }
+      if (r.dispenser) {
+        const d = r.dispenser; S.tank1 = d.level_main; S.maint = d.mantenimiento || null; S.llenando = !!d.llenando;
+        verAviso(d.aviso || null, d);
+      }
       if (accion === 'reabastecer') { addLog({ alert: true, text: `Reabastecimiento del depósito principal (${LIVE.id})` }); if (S.screen === 'oos') S.screen = 'idle'; }
+      if (accion === 'mantenimiento') addLog({ alert: true, text: `${LIVE.id} en modo mantenimiento: no vende hasta terminar` });
+      if (accion === 'fin-mantenimiento') addLog({ alert: true, text: `${LIVE.id} terminó el mantenimiento: vuelve a vender` });
       return;
     } catch (e) {
-      avisoCaption('No se pudo cambiar el nivel en la plataforma', e.status === 401 || e.status === 403
+      avisoCaption('No se pudo cambiar el dispensador en la plataforma', e.status === 401 || e.status === 403
         ? 'Inicia sesión para que la simulación se refleje en el panel de administración.' : (e.message || 'Intenta de nuevo.'));
       return;
     }
   }
+  // Sin plataforma: sólo en el modelo
   if (accion === 'nivel-bajo') { S.refilling = false; S.tank1 = 0.14; }
-  else { S.refilling = true; if (S.screen === 'oos') S.screen = 'idle'; addLog({ alert: true, text: 'Reabastecimiento del depósito principal' }); }
+  else if (accion === 'reabastecer') { S.refilling = true; if (S.screen === 'oos') S.screen = 'idle'; addLog({ alert: true, text: 'Reabastecimiento del depósito principal' }); }
+  else if (accion === 'mantenimiento') S.maint = 'Mantenimiento técnico: limpieza y revisión del equipo';
+  else if (accion === 'fin-mantenimiento') S.maint = null;
+  else if (accion === 'adelantar') localAdelantar();
 }
 $('#btnLow').addEventListener('click', () => simNivel('nivel-bajo'));
 $('#btnFill').addEventListener('click', () => simNivel('reabastecer'));
+$('#btnMant').addEventListener('click', () => simNivel(S.maint ? 'fin-mantenimiento' : 'mantenimiento'));
+$('#btnAdel').addEventListener('click', () => simNivel('adelantar'));
+// Etiquetas de los botones según el estado (en refreshButtons se llama cada 300 ms)
+function refreshSimButtons() {
+  const bm = $('#btnMant'), ba = $('#btnAdel');
+  bm.textContent = S.maint ? 'Terminar mantenimiento' : 'Mantenimiento'; bm.setAttribute('aria-pressed', String(!!S.maint));
+  const enCamino = SUP.estado === 'enviado' || SUP.estado === 'confirmado';
+  ba.textContent = enCamino ? 'Adelantar llegada' : 'Llamar al proveedor ya';
+  ba.disabled = SUP.estado === 'en_sitio';
+  ba.title = enCamino ? 'El proveedor viene en camino (~40 min): hazlo llegar ahora sin esperar' : 'Simula que llega la visita del proveedor ahora (sin esperar la visita programada)';
+}
 // Simula que llega agua nueva a temperatura ambiente al depósito frío: el termostato enciende el compresor y la enfría a 8 °C.
 $('#btnWarm').addEventListener('click', () => { S.temp = Math.max(S.temp, RF.tempAmbiente - 2); });
 $('#spd').addEventListener('click', e => {
@@ -2439,7 +2688,8 @@ async function liveTick() {
   const now = performance.now();
   CONFIG.proyecto.dispensador = `${d.id} · ${d.location}`;
   S.tank1 = d.level_main; S.temp = d.temp;
-  verAviso(d.aviso || null);
+  S.maint = d.mantenimiento || null; S.llenando = !!d.llenando;
+  verAviso(d.aviso || null, d);
   // El termostato lo ejecuta el dispensador (plataforma o demo); aquí sólo se refleja su estado.
   const compOn = !!d.compresor && UI.cold;
   if (compOn !== S.active.compresor) { S.active.compresor = compOn; pulseCtrl(); }
@@ -2563,13 +2813,15 @@ async function syncDemo() {
     syncFails = 0;
     if (S.live) return;
     S.platform = true; S.tank1 = d.level_main;
-    verAviso(d.aviso || null);
+    S.maint = d.mantenimiento || null; S.llenando = !!d.llenando;
+    verAviso(d.aviso || null, d);
   } catch {
     S.platform = false;
     if (++syncFails >= 3) syncSkipUntil = Date.now() + 15000; // sin plataforma (modelo suelto): se reintenta despacio
   }
 }
 setInterval(syncDemo, 1000); syncDemo();
+if (new URLSearchParams(location.search).has('depurar')) window.__av = { S, VIS, SUP, truck, person, camera, camTo: (n) => camTo(n) }; // sólo para pruebas
 window.addEventListener('focus', () => { if (S.live) liveSession(); });
 setInterval(() => { if (S.live) { renderLiveStatus(); if (!LIVE.me) liveSession(); } }, 8000);
 {

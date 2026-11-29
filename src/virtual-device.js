@@ -29,6 +29,8 @@ class VirtualDevice {
     this.id = id; this.secret = secret; this.uplink = uplink;
     this.main = state.level_main; this.sec = state.level_sec; this.temp = state.temp; this.comp = false;
     this.seen = new Map(); this.job = null; this.seq = 0; this.clock = 0; this.lastTelemetry = 0;
+    this.maint = null;   // modo mantenimiento: { motivo } — no vende mientras está activo
+    this.filling = 0;    // llenado con manguera del proveedor (mL/s); 0 = sin llenar
   }
   send(payload) { this.uplink(this.id, sign(this.secret, { ...payload, dispenser: this.id, ts: Date.now(), seq: ++this.seq })); }
 
@@ -41,6 +43,7 @@ class VirtualDevice {
     if (this.seen.has(p.nonce)) return { ok: false, reason: 'autorizacion_repetida' };
     this.seen.set(p.nonce, p.exp);
     if (this.job) return { ok: false, reason: 'ocupado' };
+    if (this.maint) return { ok: false, reason: 'mantenimiento' };
     if (!cfg.VOLUMES.some((v) => v.ml === p.ml)) return { ok: false, reason: 'volumen_invalido' };
     const available = this.main * cfg.TANK_MAIN_ML + this.sec * cfg.TANK_SEC_ML;
     if (this.main < 0.02 || available < p.ml + 300) return { ok: false, reason: 'nivel_insuficiente' };
@@ -48,20 +51,32 @@ class VirtualDevice {
     return { ok: true };
   }
 
-  // Comandos de mantenimiento firmados (reabastecer / simular nivel bajo)
+  // Comandos de mantenimiento firmados
+  //   reabastecer · nivel_bajo · llenar (manguera del proveedor, con caudal) · detener_llenado
+  //   mantenimiento_on (con motivo) · mantenimiento_off
   command(msg) {
     const p = verify(this.secret, msg);
     if (!p || p.type !== 'comando' || p.dispenser !== this.id || Date.now() > p.exp || this.seen.has(p.nonce)) return false;
     this.seen.set(p.nonce, p.exp);
-    if (p.action === 'reabastecer') this.main = 1;
+    if (p.action === 'reabastecer') { this.main = 1; this.filling = 0; }
     else if (p.action === 'nivel_bajo') this.main = 0.14;
+    else if (p.action === 'llenar') this.filling = Math.max(50, Math.min(2000, Number(p.rate) || 500));
+    else if (p.action === 'detener_llenado') this.filling = 0;
+    else if (p.action === 'mantenimiento_on') this.maint = { motivo: String(p.motivo || 'Mantenimiento').slice(0, 120) };
+    else if (p.action === 'mantenimiento_off') this.maint = null;
     else return false;
-    this.send({ type: 'telemetria', level_main: this.main, level_sec: this.sec, temp: this.temp });
+    this.telemetry();
     return true;
+  }
+  telemetry() {
+    this.lastTelemetry = this.clock;
+    this.send({ type: 'telemetria', level_main: this.main, level_sec: this.sec, temp: this.temp, compresor: this.comp,
+      mantenimiento: this.maint ? this.maint.motivo : null, llenando: this.filling > 0 });
   }
 
   get state() {
     if (this.job) return 'dispensando';
+    if (this.maint) return 'mantenimiento';
     if (this.main < 0.02) return 'fuera_de_servicio';
     return 'disponible';
   }
@@ -86,6 +101,11 @@ class VirtualDevice {
     if (this.comp) this.temp = Math.max(CO.objetivo - 0.1, CO.minimo, this.temp - CO.enfriaCps * dt);
     else this.temp += (CO.ambiente - this.temp) * Math.min(1, CO.calientaCps * dt * 0.25);
     for (const [n, exp] of this.seen) if (exp < Date.now() - 60e3) this.seen.delete(n);
+    // Manguera del proveedor llenando el depósito principal (la boya/ultrasónico corta al llegar al 100 %)
+    if (this.filling > 0) {
+      this.main = Math.min(1, this.main + this.filling * dt / cfg.TANK_MAIN_ML);
+      if (this.main >= 1) { this.filling = 0; this.telemetry(); }
+    }
 
     const j = this.job;
     if (j) {
@@ -101,10 +121,7 @@ class VirtualDevice {
         this.send({ type: 'progreso', order: j.order, ml: Math.floor(measured) });
       }
     }
-    if (this.clock - this.lastTelemetry >= 2) {
-      this.lastTelemetry = this.clock;
-      this.send({ type: 'telemetria', level_main: this.main, level_sec: this.sec, temp: this.temp, compresor: this.comp });
-    }
+    if (this.clock - this.lastTelemetry >= 2) this.telemetry();
   }
 }
 

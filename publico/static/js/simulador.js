@@ -17,15 +17,22 @@ function bar(v, warn) {
 }
 
 function render(d) {
-  const key = JSON.stringify([d.state, d.code, d.reserved, d.progress?.ml, Math.round(d.level_main * 100), Math.round(d.level_sec * 100), d.code_expires_in, Math.floor(Date.now() / 6000), Math.round(d.temp * 10), d.compresor]);
+  const key = JSON.stringify([d.state, d.code, d.reserved, d.progress?.ml, Math.round(d.level_main * 100), Math.round(d.level_sec * 100), d.code_expires_in, Math.floor(Date.now() / 6000), Math.round(d.temp * 10), d.compresor, d.mantenimiento, d.llenando, d.aviso?.estado]);
   if (key === lastKey) return;
   lastKey = key;
   clear(device);
   device.append(el('div', { class: 'row between' },
     el('div', { class: 'row' }, dropIcon(), el('div', {}, el('b', { text: `${d.name}` }), el('div', { class: 'small muted', text: d.location }))),
-    el('span', { class: `pill ${d.state === 'disponible' ? 'ok' : d.state === 'dispensando' ? 'neutral' : 'err'}`, text: d.state.replace(/_/g, ' ') })));
+    el('span', { class: `pill ${d.state === 'disponible' ? 'ok' : d.state === 'dispensando' ? 'neutral' : d.state === 'mantenimiento' ? 'warn' : 'err'}`, text: d.state.replace(/_/g, ' ') })));
 
-  if (d.state === 'dispensando' && d.progress) {
+  if (d.state === 'mantenimiento') {
+    // Pantalla de mantenimiento (por ejemplo, el proveedor rellenando el depósito principal)
+    const enSitio = d.aviso && d.aviso.estado === 'en_sitio';
+    device.append(el('div', { class: 'stack' }, el('h2', { text: 'En mantenimiento' }),
+      el('p', { class: 'muted', text: enSitio ? (d.llenando ? `El proveedor está llenando el depósito principal con la manguera: ${Math.round(d.level_main * 100)} %.` : 'Llegó el proveedor de agua: está conectando la manguera.') : d.mantenimiento }),
+      el('p', { class: 'muted small', text: 'No se puede comprar mientras dure. La pantalla vuelve sola al terminar.' }),
+      ...(enSitio && d.llenando ? [bar(d.level_main)] : [])));
+  } else if (d.state === 'dispensando' && d.progress) {
     const f = d.progress.ml / d.progress.target;
     device.append(el('div', { class: 'stack' },
       el('p', { class: 'muted small', text: 'DISPENSANDO' }),
@@ -51,7 +58,7 @@ function render(d) {
       el('div', { class: 'stack' }, el('span', { class: 'small muted', text: `Depósito principal · ${Math.round(d.level_main * 100)} %` }), bar(d.level_main, d.level_main < 0.2)),
       el('div', { class: 'stack' }, el('span', { class: 'small muted', text: `Depósito secundario · ${Math.round(d.level_sec * 100)} %` }), bar(d.level_sec)),
       el('div', { class: 'stack' }, el('span', { class: 'small muted', text: 'Temperatura del agua' }), el('b', { class: 'num', text: `${n1(d.temp)} °C${d.compresor ? ' · enfriando' : ''}` }))),
-    ...(d.low_alert ? [el('div', { class: 'alert warn', text: 'Alerta: nivel bajo en el depósito principal. Aviso enviado a mantenimiento.' })] : []),
+    ...(d.low_alert && d.state !== 'mantenimiento' ? [el('div', { class: 'alert warn', text: d.aviso?.estado === 'confirmado' ? 'Nivel bajo: el proveedor de agua viene en camino.' : 'Alerta: nivel bajo en el depósito principal. Se avisó al proveedor de agua.' })] : []),
     el('p', { class: 'small' }, el('b', { text: `Comunidad UCE: ${n0(d.comunidad_botellas)} botellas evitadas. ` }), el('span', { class: 'muted', text: eco })));
 }
 

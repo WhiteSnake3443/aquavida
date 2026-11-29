@@ -360,10 +360,10 @@ function createApp() {
       proveedor: disp.proveedor.datos(), avisos: disp.proveedor.recientes(), ahora: Date.now() });
   });
   api.post('/admin/dispensadores/:id/:accion', S.requireAdmin, S.requireCsrf, (req, res) => {
-    const action = { reabastecer: 'reabastecer', 'nivel-bajo': 'nivel_bajo' }[req.params.accion];
-    if (!action || !disp.adminCommand(req.params.id, action)) return bad(res, 'Acción no válida.', 404);
-    S.audit(req, req.user.id, 'admin_' + action, req.params.id);
-    res.json({ ok: true });
+    const id = String(req.params.id), a = String(req.params.accion);
+    if (!disp.accion(id, a)) return bad(res, 'Acción no válida.', 404);
+    S.audit(req, req.user.id, 'admin_' + a.replace(/-/g, '_'), id);
+    res.json({ ok: true, dispenser: disp.dispenserInfo(id) });
   });
   api.post('/admin/usuarios/:id/desbloquear', S.requireAdmin, S.requireCsrf, (req, res) => {
     const r = db.q('UPDATE users SET locked_until=0, failed_logins=0 WHERE id=?').run(Number(req.params.id));
@@ -393,10 +393,10 @@ function createApp() {
   // Usan el mismo comando firmado que el administrador, así el panel de administración ve exactamente lo mismo.
   api.post('/simulador/dispensadores/:id/:accion', ...auth, limiter(60e3, 30, null, true), (req, res) => {
     if (!cfg.DEMO_MODE) return bad(res, 'No encontrado', 404);
-    const action = { reabastecer: 'reabastecer', 'nivel-bajo': 'nivel_bajo' }[req.params.accion];
-    if (!action || !disp.adminCommand(String(req.params.id), action)) return bad(res, 'Acción no válida.', 404);
-    S.audit(req, req.user.id, 'simulacion_' + action, String(req.params.id));
-    res.json({ ok: true, dispenser: disp.dispenserInfo(String(req.params.id)) });
+    const id = String(req.params.id), a = String(req.params.accion);
+    if (!disp.accion(id, a)) return bad(res, 'Acción no válida.', 404);
+    S.audit(req, req.user.id, 'simulacion_' + a.replace(/-/g, '_'), id);
+    res.json({ ok: true, dispenser: disp.dispenserInfo(id) });
   });
 
   api.use((req, res) => bad(res, 'No encontrado', 404));

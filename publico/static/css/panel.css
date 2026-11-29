@@ -50,6 +50,19 @@ body.panel {
 .kpi2 b { display: block; font: 600 21px var(--mono); letter-spacing: -.01em; margin-top: 1px; font-variant-numeric: tabular-nums; }
 
 .panel .wrap > .kpis { margin: 14px 0; }
+.panel .wrap > .card + .kpis, .panel .wrap > .kpis + .card { margin-top: 14px; }
+
+/* Plan semanal de reabastecimiento */
+.plan { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.plan .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.plan .dias { display: flex; gap: 4px; }
+.plan .dia { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--font); color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); }
+.plan .dia.si { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.plan .prox { flex: 1; min-width: 200px; }
+.plan .prox b { display: block; font-size: 15px; }
+.plan .prox span { font-size: 13px; color: var(--ink-2); }
+.llenado { height: 12px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.llenado i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width .8s var(--ease); }
 
 /* Encabezado de sección */
 .seccion { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }

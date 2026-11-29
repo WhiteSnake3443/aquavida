@@ -167,15 +167,28 @@ const csFrom = (url) => new URL(url).searchParams.get('cs');
   ok(verify(secret, good) !== null, 'Verificación de firma correcta');
 
   console.log('\nNivel bajo y aviso al proveedor (simulación conectada)');
-  ok((await new Client().req('POST', '/api/simulador/dispensadores/AV-02/nivel-bajo', {})).status === 401, 'Sin sesión no se puede cambiar el nivel');
-  const bajo = await a.req('POST', '/api/simulador/dispensadores/AV-02/nivel-bajo', {});
+  ok((await new Client().req('POST', '/api/simulador/dispensadores/AV-01/nivel-bajo', {})).status === 401, 'Sin sesión no se puede cambiar el nivel');
+  // se parte de un dispensador lleno, sin visitas abiertas ni mantenimiento
+  await a.req('POST', '/api/simulador/dispensadores/AV-01/reabastecer', {});
+  await a.req('POST', '/api/simulador/dispensadores/AV-01/fin-mantenimiento', {});
+  const bajo = await a.req('POST', '/api/simulador/dispensadores/AV-01/nivel-bajo', {});
   ok(bajo.status === 200 && bajo.data.dispenser.level_main < 0.2 && bajo.data.dispenser.aviso?.estado === 'enviado', 'Nivel bajo simulado (modelo 3D) → aviso enviado al proveedor', JSON.stringify(bajo.data?.dispenser?.aviso));
   const adm = new Client(); await adm.login('admin@aquavida.test', acct('admin@aquavida.test').password);
   const res = (await adm.req('GET', '/api/admin/resumen')).data;
-  const av2 = res?.dispensers?.find((d) => d.id === 'AV-02');
-  ok(av2 && av2.level_main < 0.2 && av2.aviso?.estado === 'enviado' && /AV-02/.test(av2.aviso.mensaje), 'El panel de administración ve el mismo nivel y el aviso');
-  const lleno = await a.req('POST', '/api/simulador/dispensadores/AV-02/reabastecer', {});
-  ok(lleno.data?.dispenser?.aviso?.estado === 'reabastecido', 'Reabastecer cierra el aviso al proveedor');
+  const av2 = res?.dispensers?.find((d) => d.id === 'AV-01');
+  ok(av2 && av2.level_main < 0.2 && av2.aviso?.estado === 'enviado' && /AV-01/.test(av2.aviso.mensaje), 'El panel de administración ve el mismo nivel y el aviso');
+  ok(res.proveedor?.plan?.proxima > Date.now() && res.proveedor.plan.dias.length > 0, 'Hay un plan semanal de reabastecimiento con la próxima visita');
+  const adel = await a.req('POST', '/api/simulador/dispensadores/AV-01/adelantar', {});
+  ok(adel.data?.dispenser?.aviso?.estado === 'en_sitio' && adel.data.dispenser.state === 'mantenimiento', 'Adelantar la llegada: el proveedor llega y el dispensador entra en mantenimiento', `${adel.status} ${JSON.stringify(adel.data)?.slice(0, 200)}`);
+  const scr = (await a.req('GET', '/api/simulador/dispensadores/AV-01')).data;
+  ok(scr.state === 'mantenimiento' && !scr.code, 'En mantenimiento la pantalla no ofrece código para comprar');
+  const lleno = await a.req('POST', '/api/simulador/dispensadores/AV-01/reabastecer', {});
+  ok(lleno.data?.dispenser?.aviso?.estado === 'reabastecido', 'Reabastecer cierra la visita del proveedor');
+  await a.req('POST', '/api/simulador/dispensadores/AV-01/fin-mantenimiento', {});
+  const mant = await a.req('POST', '/api/simulador/dispensadores/AV-01/mantenimiento', {});
+  ok(mant.data?.dispenser?.state === 'mantenimiento', 'Modo mantenimiento manual');
+  const fin = await a.req('POST', '/api/simulador/dispensadores/AV-01/fin-mantenimiento', {});
+  ok(fin.data?.dispenser?.state === 'disponible', 'Terminar el mantenimiento: vuelve a vender');
 
   console.log('\nCuentas nuevas y bloqueo');
   const n = new Client();

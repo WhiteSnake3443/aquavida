@@ -71,12 +71,21 @@ alrededor del depósito secundario, tuberías de cobre y relé SSR para el compr
 apaga a 8 °C) y tiene un corte anticongelante a 2 °C para que nunca se congele; lo simula el dispensador virtual de la plataforma (y el de la demo), así que el modelo 3D,
 el simulador y el panel de administración muestran la misma temperatura y el estado del compresor.
 
-### Aviso al proveedor cuando hay poca agua
+### Proveedor de agua: plan semanal, aviso por nivel bajo, visita y mantenimiento
 
-Cuando el depósito principal baja del **20 %**: el sensor de nivel lo mide → el ESP32 lo reporta al servidor (telemetría
-firmada) → el servidor le escribe al proveedor de prueba por **WhatsApp y correo** (simulados, `src/proveedor.js`) →
-el proveedor confirma que va en camino → llega y rellena el depósito → el aviso se cierra solo. Los tiempos están
-acelerados (responde en ~6 s, llega en ~45 s).
+- **Plan semanal**: el proveedor pasa a rellenar **lunes, miércoles y viernes a las 7:00 a. m.** (`REFILL_PLAN` en
+  `src/config.js`). El panel de administración muestra los días y la próxima visita.
+- **Aviso por nivel bajo** (si se vacía antes): el depósito principal baja del **20 %** → el sensor lo mide → el ESP32 lo
+  reporta (telemetría firmada) → el servidor le escribe al proveedor por **WhatsApp y correo** (simulados,
+  `src/proveedor.js`) → el proveedor confirma y **llega en ~40 minutos** (tiempo real).
+- **«Adelantar llegada»** (o «Llamar al proveedor ya»): para no esperar los 40 minutos en una presentación.
+- **Visita**: al llegar, el dispensador entra en **modo mantenimiento** (no vende y la pantalla lo avisa), el repartidor
+  conecta la manguera en la **toma de llenado** (pieza propuesta, sin costo en el presupuesto) y llena a 30 L/min; cuando
+  el sensor marca lleno, la visita se cierra y vuelve a vender.
+- **Modelo 3D**: llega un camión cisterna «Agua Clara», baja el repartidor (gorra y chaleco reflectivo), camina con la
+  manguera, la conecta a la toma, el agua viaja por la manguera mientras sube el nivel, y luego se va.
+- **Modo mantenimiento** manual (botón en el panel de administración, en el modelo 3D y en la demo): el cliente lo ve en
+  la app («Dispensadores» → En mantenimiento) y en la pantalla del dispensador, y no puede comprar hasta terminar.
 
 - **Panel de administración**: tarjeta «Aviso al proveedor» con el diagrama animado sensor → ESP32 → servidor →
   proveedor, los pasos con su hora, la cuenta regresiva de llegada y el chat con el mensaje que recibe el proveedor.
@@ -98,7 +107,7 @@ blanco y azul, medidores de depósito con la línea del umbral, números animado
 
 | Comando | Qué hace |
 |---|---|
-| `npm run probar` | Ejecuta 61 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
+| `npm run probar` | Ejecuta 66 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
 | `npm run reiniciar` | Borra los datos de prueba; al hacer `npm start` se crean de nuevo |
 
 Variables opcionales: `PORT` (3000), `VAULT_PORT` (4100), `SIM_VELOCIDAD` (1 = 2 L/min reales; 4 = cuatro veces más rápido),

@@ -6,7 +6,8 @@ const kpi = (label, value) => el('div', { class: 'kpi' }, el('span', { text: lab
 const pct = (v) => `${Math.round(v * 100)} %`;
 
 function levelBar(label, v) {
-  const fill = el('i'); fill.style.width = pct(Math.max(0, Math.min(1, v)));
+  // Ancho en CSS válido ("60%"): el texto pct() lleva un espacio ("60 %") y el navegador lo ignoraba (barra vacía).
+  const fill = el('i'); fill.style.width = `${Math.round(Math.max(0, Math.min(1, v)) * 100)}%`;
   return el('div', { class: 'stack' }, el('div', { class: 'row between small' }, el('span', { text: label }), el('span', { class: 'num', text: pct(v) })),
     el('div', { class: `bar ${v < 0.2 ? 'warn' : ''}` }, fill));
 }

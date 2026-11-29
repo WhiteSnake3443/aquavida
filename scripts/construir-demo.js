@@ -35,23 +35,29 @@ orbit = noClose('OrbitControls', `(function () {\n${orbit}\n})();`);
 const m3dDoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="av-bridge" content="1"><title>Modelo 3D AquaVida</title><style>${m3dCss}</style></head><body>${m3dBody}<script>${three}</script><script>${orbit}</script><script type="module">${modelo}</script></body></html>`;
 
 // ---- Página principal ----
+// Se reutilizan los mismos archivos de la plataforma: el fondo animado (olas.js) y la hoja del inicio de sesión (login.css).
+const olas = noClose('olas.js', read(path.join(PUB, 'static', 'js', 'olas.js')));
+const loginCss = noClose('login.css', read(path.join(PUB, 'static', 'css', 'login.css')));
 let page = read(path.join(DEMO, 'plantilla.html'));
-const mainStyle = page.match(/<style>([\s\S]*?)<\/style>/)[1];
-const mainScript = page.match(/<script>([\s\S]*?)<\/script>/)[1];
-page = page.replace('__M3D__', Buffer.from(m3dDoc, 'utf8').toString('base64'));
+page = page.replace('<style>__LOGIN_CSS__</style>', () => `<style>${loginCss}</style>`)
+  .replace('<script>__OLAS__</script>', () => `<script>${olas}</script>`)
+  .replace('__M3D__', () => Buffer.from(m3dDoc, 'utf8').toString('base64'));
+// Hash de CADA bloque <script> y <style> en línea de la página (la CSP sólo permite esos)
+const inlineScripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+const inlineStyles = [...page.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]);
 const csp = [
   "default-src 'none'",
-  `script-src ${[mainScript, three, orbit, modelo].map(sha).join(' ')}`,
-  `style-src ${[mainStyle, m3dCss].map(sha).join(' ')}`,
+  `script-src ${[...inlineScripts, three, orbit, modelo].map(sha).join(' ')}`,
+  `style-src ${[...inlineStyles, m3dCss].map(sha).join(' ')}`,
   'img-src data:', "connect-src 'none'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
 ].join('; ');
 page = page.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, `<meta http-equiv="Content-Security-Policy" content="${csp}">`);
 fs.writeFileSync(path.join(DEMO, 'aquavida-demo.html'), page);
 
 // ---- Versión para publicar como enlace (claude.ai agrega su propio <head>; el tema sigue al visitante) ----
-let style = mainStyle;
+let style = inlineStyles.join('\n');
 const dark = style.match(/@media \(prefers-color-scheme: dark\) \{ :root \{([\s\S]*?)\} \}/);
-if (dark) style = style.replace(dark[0], `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {${dark[1]}} }\n:root[data-theme="dark"] {${dark[1]}}\n:root[data-theme="light"] { color-scheme: light; }`);
+if (dark) style = style.replace(dark[0], () => `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {${dark[1]}} }\n:root[data-theme="dark"] {${dark[1]}}\n:root[data-theme="light"] { color-scheme: light; }`);
 const body = page.match(/<body>([\s\S]*?)<\/body>/)[1].trim();
 fs.writeFileSync(path.join(DEMO, 'aquavida-demo-artifact.html'),
   `<title>AquaVida Demo</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<style>${style}</style>\n${body}\n`);

@@ -294,6 +294,9 @@ const LIVE = {
 };
 const DEMO_NAME = CONFIG.usuario.nombre, DEMO_DISP = CONFIG.proyecto.dispensador;
 S.live = false;
+// Modo presentación (números de arriba): manual = avanza sólo cuando el presentador lo pide;
+// manualUntil = último paso que se puede reproducir; paused = congelado esperando; ff = adelantar rápido.
+S.manual = false; S.manualUntil = -1; S.paused = false; S.ff = false;
 let simT = 0;
 const waiters = [];
 const cancelErr = () => Object.assign(new Error('cancel'), { cancel: true });
@@ -1490,7 +1493,7 @@ function idleCaption() {
   if (S.live) return liveCaption();
   $('#capStep').textContent = 'En reposo';
   $('#capTitle').textContent = 'Pantalla de educación ambiental';
-  $('#capText').textContent = 'Elige un volumen abajo (o toca «Toca para comenzar» en la pantalla) para ver el ciclo completo. Haz clic en cualquier pieza para ver qué hace.';
+  $('#capText').textContent = 'Elige un volumen abajo para ver el ciclo completo, o toca un número de arriba para explicarlo paso a paso. Haz clic en cualquier pieza para ver qué hace.';
 }
 function tapAt(x, y) { S.tap = { x, y, t0: performance.now() }; }
 
@@ -1501,17 +1504,17 @@ async function runCycle(ml) {
   try {
     S.cutoff = false; S.realML = 0; S.sensorML = 0; S.pulses = 0; S.authorized = false; S.valStage = 0; S.qrScanned = false; S.selML = 0;
     // 1
-    setStep(0); camTo('screen'); S.screen = 'idle';
+    await paso(0); camTo('screen'); S.screen = 'idle';
     if (ml) { await wait(0.8); tapAt(498, 438); }
     await wait(1.0);
     // 2
-    setStep(1); S.screen = 'qr'; S.phoneOn = true; S.phone = 'home'; camTo('qr');
+    await paso(1); S.screen = 'qr'; S.phoneOn = true; S.phone = 'home'; camTo('qr');
     await wait(1.2); S.phone = 'scan'; await wait(2.2);
     sendPacket(PHONE_POS, CLOUD, 0x38c1d7); await wait(0.9);
     sendPacket(CLOUD, ESP, 0x38c1d7); await wait(0.9);
     S.qrScanned = true; S.phone = 'login'; await wait(1.8);
     // 3
-    setStep(2); S.screen = 'select'; camTo('screen');
+    await paso(2); S.screen = 'select'; camTo('screen');
     if (ml) {
       await wait(1.4);
       const i = CONFIG.volumenes.findIndex(v => v.ml === ml); const R = SEL_RECT(Math.max(0, i));
@@ -1522,18 +1525,18 @@ async function runCycle(ml) {
     }
     await wait(1.0);
     // 4
-    setStep(3); S.screen = 'validate'; S.phone = 'confirm'; camTo('net');
+    await paso(3); S.screen = 'validate'; S.phone = 'confirm'; camTo('net');
     sendPacket(ESP, CLOUD, 0x38c1d7); await wait(1.2);
     S.phone = 'paying'; await wait(0.5); sendPacket(PHONE_POS, CLOUD, 0x38c1d7);
     S.valStage = 1; await wait(0.9);
     S.saldo = Math.max(0, S.saldo - priceOf(ml)); S.phone = 'paid'; S.valStage = 2; await wait(0.9);
     // 5
-    setStep(4); sendPacket(CLOUD, ESP, 0x4cc68c, 1.0); await wait(1.0);
+    await paso(4); sendPacket(CLOUD, ESP, 0x4cc68c, 1.0); await wait(1.0);
     S.valStage = 3; S.authorized = true; await wait(1.2);
     S.screen = 'place'; camTo('dispense'); S.bottleIn = true; bottle.visible = true; bottleWater.scale.y = 0.0001;
     await wait(2.2);
     // 6
-    setStep(5); S.targetML = ml; S.err = (Math.random() * 2 - 1) * H.errorMaxSimulado;
+    await paso(5); S.targetML = ml; S.err = (Math.random() * 2 - 1) * H.errorMaxSimulado;
     if (S.tank2 < 0.97) {
       S.screen = 'prep'; camTo('transfer'); pulseCtrl(); S.active.bomba1 = true;
       await until(() => S.tank2 >= 0.995 || S.tank1 <= 0.001); S.active.bomba1 = false; pulseCtrl(); await wait(0.6);
@@ -1543,17 +1546,17 @@ async function runCycle(ml) {
     pulseCtrl(); S.active.bomba2 = true; S.active.valvula = true;
     await wait(1.0);
     // 7
-    setStep(6); camTo('flow');
+    await paso(6); camTo('flow');
     await until(() => S.sensorML >= S.targetML * 0.85 || S.cutoff);
     // 8
-    setStep(7); camTo('dispense');
+    await paso(7); camTo('dispense');
     await until(() => S.cutoff);
     // 9
-    setStep(8); pulseCtrl(); await wait(0.5); S.active.uv = false; await wait(0.6);
+    await paso(8); pulseCtrl(); await wait(0.5); S.active.uv = false; await wait(0.6);
     S.screen = 'done';
     await wait(1.0);
     // 10
-    setStep(9); camTo('net');
+    await paso(9); camTo('net');
     registerOp();
     sendPacket(ESP, CLOUD, 0x4cc68c, 1.0); await wait(1.0); sendPacket(CLOUD, PHONE_POS, 0x4cc68c, 0.9);
     S.phone = 'done'; await wait(3.4);
@@ -1563,6 +1566,7 @@ async function runCycle(ml) {
   } finally {
     ['bomba1', 'bomba2', 'valvula', 'uv'].forEach(k => S.active[k] = false); // el compresor lo maneja el termostato
     S.running = false; S.choice = null; S.bottleIn = false; S.phoneOn = false; S.phone = 'home';
+    S.manual = false; S.paused = false; S.ff = false; showPresenter();
     if (!S.live) { S.screen = S.tank1 < 0.05 ? 'oos' : 'idle'; setStep(-1); }
     refreshButtons();
     if (UI.guide && !S.auto) camTo('general');
@@ -1592,6 +1596,51 @@ function addLog(e) {
 function stopAll() {
   S.auto = false; $('#btnAuto').setAttribute('aria-pressed', 'false');
   S.token++;
+}
+
+/* ---- Modo presentación: los números de arriba se pueden tocar para explicar paso a paso ----
+   Tocar el número N reproduce el ciclo hasta el paso N y lo congela ahí; tocar N+1 (o «Siguiente»)
+   reproduce el siguiente paso. Si se toca un paso anterior, el ciclo se reinicia y llega rápido hasta él. */
+async function paso(i) {
+  if (S.manual && i > S.manualUntil) {
+    S.ff = false; S.paused = true; showPresenter();
+    await until(() => !S.manual || S.manualUntil >= i);
+    S.paused = false;
+  }
+  S.ff = S.manual && i < S.manualUntil; // los pasos intermedios pasan rápido
+  setStep(i); showPresenter();
+}
+async function irAPaso(k) {
+  if (S.live) {
+    // En vivo los pasos siguen las compras reales: para explicar, se pasa al modo demostración.
+    if (LIVE.phase === 'dispensing' || LIVE.buying) {
+      $('#capStep').textContent = 'Modo en vivo';
+      $('#capTitle').textContent = 'Hay una compra real en curso';
+      $('#capText').textContent = 'Espera a que termine para explicar paso a paso.';
+      return;
+    }
+    await setMode('demo');
+  }
+  k = Math.max(0, Math.min(CONFIG.pasos.length - 1, k));
+  S.auto = false; $('#btnAuto').setAttribute('aria-pressed', 'false');
+  if (S.running && k < S.step) { // volver atrás: reiniciar el ciclo
+    S.manual = false; S.token++;
+    while (S.running) await new Promise((r) => setTimeout(r, 40));
+  }
+  S.manual = true; S.manualUntil = k;
+  if (!S.running) runCycle(S.selML || 500);
+  showPresenter();
+}
+function showPresenter() {
+  const box = document.getElementById('presenter'); if (!box) return;
+  box.hidden = !S.manual;
+  if (!S.manual) return;
+  const n = S.step + 1, total = CONFIG.pasos.length;
+  $('#presTxt').textContent = S.paused
+    ? (n < total ? `Pausa en el paso ${n} de ${total}. Toca el ${n + 1} o «Siguiente» para continuar.` : `Último paso (${total}).`)
+    : S.ff ? `Avanzando hasta el paso ${S.manualUntil + 1}…` : `Reproduciendo el paso ${Math.max(1, n)} de ${total}…`;
+  $('#presPrev').disabled = S.step <= 0;
+  $('#presNext').disabled = !S.paused || n >= total;
 }
 async function autoLoop() {
   if (S.autoLoopOn) return; S.autoLoopOn = true;
@@ -1749,7 +1798,8 @@ new ResizeObserver(resize).observe(view); resize();
 
 function frame(now) {
   const dtR = Math.min(0.1, (now - last) / 1000); last = now;
-  const dt = dtR * S.speed; const t = now / 1000;
+  // En el modo presentación la simulación se congela en cada pausa y se adelanta (×6) al saltar pasos.
+  const dt = S.paused ? 0 : dtR * S.speed * (S.ff ? 6 : 1); const t = now / 1000;
   physics(dt); pumpWaiters();
 
   // niveles
@@ -1770,7 +1820,7 @@ function frame(now) {
   uvLight.intensity += ((uvOn ? 3.2 + Math.sin(t * 30) * 0.15 : 0) - uvLight.intensity) * Math.min(1, dtR * 10);
   uvWindow.material.emissiveIntensity += ((uvOn ? 2.6 : 0.05) - uvWindow.material.emissiveIntensity) * Math.min(1, dtR * 10);
   // rotor
-  rotorSpeed += ((flowing() ? 26 : 0) - rotorSpeed) * Math.min(1, dtR * 4); rotor.rotation.y += rotorSpeed * dtR * S.speed;
+  rotorSpeed += ((flowing() ? 26 : 0) - rotorSpeed) * Math.min(1, dtR * 4); rotor.rotation.y += rotorSpeed * dt;
   // relés + SSR
   ['bomba1', 'bomba2', 'valvula', 'uv', 'compresor'].forEach((k, i) => relayLeds[i].material.color.set(S.active[k] ? (i === 4 ? 0x38e8ff : 0xff3b3b) : (i === 4 ? 0x163842 : 0x4a1515)));
   // enfriamiento: compresor, ventilador del condensador, TXV y tinte del agua fría
@@ -1888,7 +1938,29 @@ function frame(now) {
 $('#brandName').textContent = CONFIG.proyecto.nombre;
 $('#brandSub').textContent = CONFIG.proyecto.subtitulo;
 // Línea de pasos
-$('#steps').innerHTML = CONFIG.pasos.map((p, i) => `<li title="${p.titulo}"><span class="n">${i + 1}</span><span class="t">${p.titulo}</span></li>`).join('');
+// Cada número es un botón: al tocarlo se explica ese paso (modo presentación).
+CONFIG.pasos.forEach((p, i) => {
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'stepbtn';
+  b.title = `Paso ${i + 1}: ${p.titulo}. Tócalo para explicarlo paso a paso.`;
+  b.setAttribute('aria-label', `Paso ${i + 1}: ${p.titulo}`);
+  const n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+  const tt = document.createElement('span'); tt.className = 't'; tt.textContent = p.titulo;
+  b.append(n, tt); b.addEventListener('click', () => irAPaso(i));
+  li.append(b); $('#steps').append(li);
+});
+$('#presPrev').addEventListener('click', () => irAPaso(S.step - 1));
+$('#presNext').addEventListener('click', () => irAPaso(S.step + 1));
+$('#presPlay').addEventListener('click', () => { S.manual = false; showPresenter(); }); // sigue solo hasta el final
+$('#presExit').addEventListener('click', () => { S.manual = false; stopAll(); });
+// Teclado del presentador: → / ← (o Av Pág / Re Pág, como un control de diapositivas)
+document.addEventListener('keydown', (e) => {
+  if (!S.manual || S.live || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); if (S.paused) irAPaso(S.step + 1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); if (S.step > 0) irAPaso(S.step - 1); }
+});
 idleCaption();
 // Botones de volumen
 const volGrp = $('#volGrp');

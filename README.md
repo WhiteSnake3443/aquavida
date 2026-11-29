@@ -31,17 +31,29 @@ Abre:
 
 Las cuentas y tarjetas de prueba están en [CUENTAS-DE-PRUEBA.md](CUENTAS-DE-PRUEBA.md).
 
+**Primero se inicia sesión.** La app, el simulador y el modelo 3D piden entrar antes; después de entrar se vuelve a la
+página que se pidió. La pantalla de inicio muestra sólo 2 cuentas de prueba: **Comprador** (va a la app) y
+**Administrador** (va al panel). Diseño hecho con la skill UI UX Pro Max: blanco y azul, minimalista, con un fondo de
+cintas de agua animadas (`publico/static/js/olas.js`, se detiene con "reducir movimiento") y estilos propios en
+`publico/static/css/login.css`. La demo para compartir usa esos mismos dos archivos.
+
 ### Demostración rápida
 
-1. Abre el **simulador** en una pestaña y la **app** en otra.
-2. Entra con `estudiante@aquavida.test` (botón en la pantalla de inicio de sesión).
-3. En el simulador toca **Abrir en la app** (simula escanear el QR) o escribe el código en **Dispensar**.
+1. Entra como **Comprador** (botón en la pantalla de inicio de sesión) y abre el **simulador** en otra pestaña.
+2. En el simulador toca **Abrir en la app** (simula escanear el QR) o escribe el código en **Dispensar**.
 4. Elige 250, 500 o 750 mL y paga: el simulador muestra el agua saliendo y cómo bajan los niveles.
 5. En **Recargar** añade saldo con la tarjeta guardada; en **Tarjetas** agrega otra con un número de prueba.
 
 ### Modelo 3D conectado
 
-`/modelo-3d` es el modelo animado del prototipo servido por la plataforma. Tiene dos modos:
+`/modelo-3d` es el modelo animado del prototipo servido por la plataforma.
+
+**Modo presentación:** los números 1–10 de arriba se pueden tocar. Al tocar uno, el ciclo se reproduce hasta ese paso y
+se congela ahí para explicarlo con calma; luego se toca el siguiente número (o **Siguiente ›**, o la flecha → del teclado).
+Tocar un paso anterior reinicia el ciclo y llega rápido hasta él. **Seguir solo** termina el ciclo automáticamente y
+**Salir** lo detiene.
+
+Tiene dos modos:
 
 - **Demostración**: el ciclo animado completo, sin tocar la plataforma (igual que la versión publicada).
 - **En vivo (plataforma)**: lee el dispensador virtual cada medio segundo. La pantalla 3D muestra el QR y el código reales;
@@ -69,7 +81,7 @@ el simulador y el panel de administración muestran la misma temperatura y el es
 
 | Comando | Qué hace |
 |---|---|
-| `npm run probar` | Ejecuta 53 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
+| `npm run probar` | Ejecuta 57 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
 | `npm run reiniciar` | Borra los datos de prueba; al hacer `npm start` se crean de nuevo |
 
 Variables opcionales: `PORT` (3000), `VAULT_PORT` (4100), `SIM_VELOCIDAD` (1 = 2 L/min reales; 4 = cuatro veces más rápido),

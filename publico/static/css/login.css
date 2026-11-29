@@ -1,0 +1,94 @@
+/*
+  AquaVida · pantalla de inicio de sesión.
+  Dirección de diseño (UI UX Pro Max): minimalista y profesional (Swiss), blanco + azul de confianza,
+  formulario corto, contraste ≥ 4.5:1, foco visible, objetivos táctiles ≥ 44 px y movimiento que respeta
+  "reducir movimiento". Se carga después de app.css y sólo cambia lo propio de esta pantalla.
+*/
+.login {
+  --azul: #0369a1; --azul-hover: #075985; --azul-suave: #e0f2fe; --azul-borde: #bae6fd;
+  --tarjeta: #ffffff; --tinta: #0f172a; --tinta-2: #475569; --borde: #cbd5e1;
+  --sombra: 0 1px 2px rgba(15, 23, 42, .06), 0 18px 48px rgba(3, 105, 161, .18);
+  --accent: var(--azul); --accent-ink: #ffffff; --accent-soft: var(--azul-suave);
+  min-height: 100dvh; display: flex; flex-direction: column; background: #e0f2fe; color: var(--tinta);
+}
+@media (prefers-color-scheme: dark) {
+  .login {
+    --azul: #38bdf8; --azul-hover: #7dd3fc; --azul-suave: #0c3a56; --azul-borde: #14507a;
+    --tarjeta: #0b1d2c; --tinta: #e6f1f8; --tinta-2: #a3b8c8; --borde: #234259;
+    --sombra: 0 18px 48px rgba(0, 0, 0, .45);
+    --accent-ink: #062033;
+    background: #082f49;
+  }
+}
+
+/* Fondo animado (lo dibuja /static/js/olas.js) */
+.olas {
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; pointer-events: none;
+  --ola-arriba: #f0f9ff; --ola-medio: #7dd3fc; --ola-abajo: #0369a1; --ola-cinta: 255, 255, 255;
+}
+@media (prefers-color-scheme: dark) {
+  .olas { --ola-arriba: #04131f; --ola-medio: #0b3a5a; --ola-abajo: #0e5f8f; --ola-cinta: 125, 211, 252; }
+}
+
+.login .testbar { position: relative; z-index: 1; background: color-mix(in srgb, var(--tarjeta) 80%, transparent); color: var(--tinta-2); border: 0; backdrop-filter: blur(6px); }
+.login-main {
+  position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; padding: 32px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px));
+}
+
+/* Tarjeta */
+.login-card {
+  width: 100%; max-width: 420px; background: var(--tarjeta); border: 1px solid color-mix(in srgb, var(--borde) 70%, transparent);
+  border-radius: 20px; box-shadow: var(--sombra); padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-card { animation: aparecer .45s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes aparecer { from { opacity: 0; transform: translateY(12px); } }
+}
+.login-brand { display: flex; align-items: center; gap: 12px; }
+.login-brand svg { flex: none; }
+.login-brand .marca { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: var(--tinta); }
+.login-brand .lema { font-size: 13px; color: var(--tinta-2); }
+.login h1 { font-size: 24px; letter-spacing: -.01em; }
+.login .sub { color: var(--tinta-2); font-size: 14px; margin-top: 4px; }
+
+/* Formulario */
+.login form { display: flex; flex-direction: column; gap: 14px; }
+.login label { color: var(--tinta); }
+.login input { min-height: 46px; border-color: var(--borde); background: var(--tarjeta); color: var(--tinta); transition: border-color .15s, box-shadow .15s; }
+.login input:focus { border-color: var(--azul); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--azul) 25%, transparent); }
+.campo-clave { position: relative; display: block; }
+.campo-clave input { padding-right: 92px; }
+.ver-clave {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--azul); font: 600 13px var(--font); cursor: pointer;
+}
+.ver-clave:hover { background: var(--azul-suave); }
+.login .btn.primary { min-height: 48px; font-size: 16px; transition: background-color .15s, transform .1s; }
+.login .btn.primary:hover { background: var(--azul-hover); border-color: var(--azul-hover); }
+.login .btn.primary:active { transform: translateY(1px); }
+.login .alt { font-size: 14px; color: var(--tinta-2); text-align: center; }
+.login a { color: var(--azul); font-weight: 600; }
+
+/* Separador y cuentas de prueba */
+.separador { display: flex; align-items: center; gap: 12px; color: var(--tinta-2); font-size: 12.5px; }
+.separador::before, .separador::after { content: ""; flex: 1; height: 1px; background: var(--borde); }
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rol {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; min-height: 44px;
+  padding: 14px; border: 1.5px solid var(--borde); border-radius: 14px; background: var(--tarjeta); color: var(--tinta);
+  font: inherit; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s;
+}
+.rol:hover { border-color: var(--azul); background: var(--azul-suave); }
+.rol:active { transform: translateY(1px); }
+.rol:disabled { opacity: .6; cursor: progress; }
+.rol .icono { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--azul-suave); color: var(--azul); }
+.rol .nombre { font-weight: 700; font-size: 15px; }
+.rol .detalle { font-size: 12.5px; color: var(--tinta-2); line-height: 1.35; }
+.rol .cred { font: 12px var(--mono); color: var(--tinta-2); word-break: break-all; }
+.login-foot { font-size: 12.5px; color: color-mix(in srgb, #ffffff 92%, transparent); text-shadow: 0 1px 2px rgba(3, 40, 70, .5); }
+
+@media (max-width: 420px) {
+  .login-card { padding: 22px 18px 18px; border-radius: 16px; }
+  .roles { grid-template-columns: 1fr; }
+}

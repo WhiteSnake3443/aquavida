@@ -1,17 +1,25 @@
 # Cuentas y tarjetas de prueba
 
 Sólo existen en tu computadora y sólo sirven en el modo de prueba. Ninguna maneja dinero real.
-En la pantalla de inicio de sesión también aparecen como botones para llenar el formulario con un toque.
 
-## Cuentas
+## Las 2 cuentas de la pantalla de inicio
+
+La pantalla de inicio de sesión muestra sólo estas dos; con un toque se entra directamente.
+
+| Rol | Correo | Contraseña | Qué hace |
+|---|---|---|---|
+| **Comprador** | estudiante@aquavida.test | Botella-Azul-58 | Compra agua: RD$150 de saldo, Visa de prueba guardada e historial de 6 compras |
+| **Administrador** | admin@aquavida.test | Gestor-Campus-86 | Panel de administración: dispensadores, ventas, niveles, temperatura, usuarios y eventos |
+
+## Cuentas extra (sólo plataforma, para casos especiales y pruebas automáticas)
+
+No aparecen en la pantalla de inicio; se usan escribiendo el correo y la contraseña.
 
 | Correo | Contraseña | Qué permite probar |
 |---|---|---|
-| estudiante@aquavida.test | Botella-Azul-58 | RD$150 de saldo, Visa de prueba guardada e historial de 6 compras |
 | docente@aquavida.test | Termo-Verde-73 | RD$500 de saldo y Mastercard de prueba guardada |
 | saldo.bajo@aquavida.test | Gota-Clara-41 | RD$6: no alcanza para 500 mL; su tarjeta guardada es rechazada por el banco |
 | sin.saldo@aquavida.test | Vaso-Nuevo-29 | RD$0 y sin tarjetas: para agregar una tarjeta y recargar desde cero |
-| admin@aquavida.test | Gestor-Campus-86 | Panel de administración: dispensadores, pedidos, usuarios y eventos de seguridad |
 
 También puedes crear una cuenta nueva en «Crear cuenta».
 

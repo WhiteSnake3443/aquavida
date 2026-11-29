@@ -58,13 +58,25 @@ button:focus-visible,input:focus-visible,select:focus-visible,.lbl:focus-visible
 
 #steps{position:absolute;left:10px;right:10px;top:10px;margin:0;padding:6px;list-style:none;display:flex;gap:4px;overflow-x:auto;
   background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(6px);scrollbar-width:thin}
-#steps li{flex:1 0 auto;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;font-size:11.5px;color:var(--ink-2);white-space:nowrap}
-#steps li .n{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;border:1.5px solid var(--line);font:600 10.5px var(--f-mono);flex:none}
-#steps li .t{display:none}
+#steps li{flex:1 0 auto;display:flex}
+/* Cada paso es un botón: se toca para explicarlo (modo presentación) */
+#steps .stepbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 8px;border:0;border-radius:8px;
+  background:transparent;color:var(--ink-2);font:500 11.5px var(--f-body);white-space:nowrap;cursor:pointer;transition:background-color .15s,color .15s}
+#steps .stepbtn:hover{background:var(--accent-soft);color:var(--ink)}
+#steps .stepbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#steps .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);font:600 11.5px var(--f-mono);flex:none;transition:background-color .15s,border-color .15s}
+#steps .stepbtn:hover .n{border-color:var(--accent)}
+#steps .t{display:none}
 #steps li.done .n{background:var(--eco);border-color:var(--eco);color:var(--surface)}
-#steps li.cur{background:var(--accent);color:var(--accent-ink)}
+#steps li.cur .stepbtn{background:var(--accent);color:var(--accent-ink)}
 #steps li.cur .n{border-color:var(--accent-ink);color:var(--accent-ink)}
 #steps li.cur .t{display:inline}
+/* Barra del presentador dentro del recuadro de explicación */
+.presenter{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#caption .presenter .prestxt{color:var(--ink);font-size:12.5px;font-weight:600}
+.presbtns{display:flex;gap:6px;flex-wrap:wrap}
+.presbtns .btn{min-height:34px}
+@media (prefers-reduced-motion:reduce){#steps .stepbtn,#steps .n{transition:none}}
 #caption{position:absolute;left:10px;bottom:10px;max-width:min(560px,calc(100% - 20px));padding:10px 14px;border-radius:12px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px)}
 #caption .eyebrow{display:block;font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}

@@ -113,35 +113,97 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   .m3d iframe { height: 1250px; }
 }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+/* Pantalla de inicio de sesión de la demo: usa la misma hoja que la plataforma (login.css, se incrusta al construir) */
+.testbar { font-size: 13px; text-align: center; padding: 7px 16px; }
+/* Barra de sesión de la simulación */
+.sesion { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.sesion .intro { margin: 0; flex: 1; min-width: 240px; }
+.quien { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 6px 5px 14px; font-size: 14px; }
+.quien b { font-weight: 600; }
+.rolchip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+/* Panel del administrador */
+.estado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 </style>
+<style>__LOGIN_CSS__</style>
 </head>
 <body>
+<!-- 1) Primero se inicia sesión -->
+<section class="login" id="loginScreen" hidden>
+  <canvas class="olas" data-olas aria-hidden="true"></canvas>
+  <div class="testbar">Demostración del prototipo: no se usa dinero ni tarjetas reales y nada sale de tu navegador.</div>
+  <main class="login-main">
+    <section class="login-card" aria-labelledby="t-login">
+      <header class="login-brand">
+        <svg width="36" height="40" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#0284c7"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <div><p class="marca">AquaVida</p><p class="lema">Agua fría para tu botella reutilizable</p></div>
+      </header>
+
+      <div id="loginBox" class="stack">
+        <div>
+          <h1 id="t-login">Inicia sesión</h1>
+          <p class="sub">Entra para usar la simulación del dispensador y el modelo 3D.</p>
+        </div>
+        <form id="loginForm" novalidate>
+          <label for="email">Correo
+            <input id="email" type="email" autocomplete="username" maxlength="254" spellcheck="false">
+          </label>
+          <label for="pw">Contraseña
+            <span class="campo-clave">
+              <input id="pw" type="password" autocomplete="current-password" maxlength="128">
+              <button class="ver-clave" type="button" id="verClave" aria-controls="pw" aria-pressed="false">Mostrar</button>
+            </span>
+          </label>
+          <div id="loginErr" class="alert error" role="alert" hidden></div>
+          <button class="btn primary block" type="submit" id="loginBtn">Entrar</button>
+        </form>
+        <p class="alt">¿No tienes cuenta? <button class="link" type="button" id="toRegistro">Crear cuenta</button></p>
+        <p class="separador">o entra con una cuenta de prueba</p>
+        <div class="roles" id="roles"></div>
+      </div>
+
+      <div id="regBox" class="stack" hidden>
+        <div><h1>Crear cuenta</h1><p class="sub">Tu cuenta queda guardada sólo en este navegador.</p></div>
+        <form id="regForm" novalidate>
+          <label for="rn">Nombre <input id="rn" autocomplete="name" maxlength="60"></label>
+          <label for="re">Correo <input id="re" type="email" autocomplete="email" maxlength="254" spellcheck="false"></label>
+          <label for="rp">Contraseña <input id="rp" type="password" autocomplete="new-password" maxlength="128">
+            <span class="small muted">Mínimo 10 caracteres. Evita contraseñas comunes.</span></label>
+          <div id="regErr" class="alert error" role="alert" hidden></div>
+          <button class="btn primary block" type="submit" id="regBtn">Crear cuenta</button>
+        </form>
+        <p class="alt"><button class="link" type="button" id="toLogin">Volver a iniciar sesión</button></p>
+      </div>
+    </section>
+    <p class="login-foot">Proyecto Integrador I · Grupo #5 · UCE</p>
+  </main>
+</section>
+
+<!-- 2) Después de entrar: la simulación -->
+<div id="appScreen" hidden>
 <div class="banner">Demostración del prototipo: no se usa dinero ni tarjetas reales y nada sale de tu navegador.</div>
 <main class="wrap">
-  <div class="intro">
-    <svg width="38" height="42" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
-    <div>
-      <h1>AquaVida</h1>
-      <p>Dispensadores de agua para tu botella reutilizable · Proyecto Integrador I, Grupo #5, UCE</p>
+  <div class="sesion">
+    <div class="intro">
+      <svg width="38" height="42" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <div>
+        <h1>AquaVida</h1>
+        <p>Dispensadores de agua fría para tu botella reutilizable · Proyecto Integrador I, Grupo #5, UCE</p>
+      </div>
     </div>
+    <div class="quien"><span><b id="whoName"></b> <span class="rolchip" id="whoRole"></span></span><button class="btn" type="button" id="logout">Cerrar sesión</button></div>
   </div>
 
   <div class="layout">
    <div class="leftcol">
     <section>
-      <p class="label">Tu celular · app AquaVida</p>
+      <p class="label" id="phoneLabel">Tu celular · app AquaVida</p>
       <div class="phone">
         <div class="phone-top">
           <span class="brand"><svg width="18" height="20" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/></svg>AquaVida</span>
           <span class="pill-bal" id="topBalance" hidden></span>
-          <button class="btn" type="button" id="logout" hidden>Salir</button>
         </div>
-        <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
-          <button type="button" data-v="inicio">Inicio</button>
-          <button type="button" data-v="dispensar">Dispensar</button>
-          <button type="button" data-v="recargar">Recargar</button>
-          <button type="button" data-v="tarjetas">Tarjetas</button>
-        </nav>
+        <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
         <div class="screen" id="screen" aria-live="polite"></div>
       </div>
     </section>
@@ -174,8 +236,10 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     <span>Los datos se guardan sólo en este navegador. La versión real usa un servidor con inicio de sesión cifrado y una pasarela de pago certificada.</span>
   </div>
 </main>
+</div>
 
 <script type="text/plain" id="m3d-src">__M3D__</script>
+<script>__OLAS__</script>
 <script>
 'use strict';
 (function () {
@@ -212,11 +276,10 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     { key: 'v0002', brand: 'Visa', last4: '0002', outcome: 'rechazada', desc: 'el banco la rechaza' },
     { key: 'v9995', brand: 'Visa', last4: '9995', outcome: 'fondos', desc: 'fondos insuficientes' },
   ];
+  // Sólo dos cuentas de prueba: quien compra y quien administra.
   const ACCOUNTS = [
-    { email: 'estudiante@aquavida.test', pw: 'Botella-Azul-58', name: 'Ana Estudiante', bal: 15000, card: 'v4242', ml: 3000, desc: 'RD$150 y una Visa guardada' },
-    { email: 'docente@aquavida.test', pw: 'Termo-Verde-73', name: 'Luis Docente', bal: 50000, card: 'm4444', ml: 0, desc: 'RD$500 y una Mastercard guardada' },
-    { email: 'saldo.bajo@aquavida.test', pw: 'Gota-Clara-41', name: 'Carla Saldo Bajo', bal: 600, card: 'v0002', ml: 0, desc: 'RD$6: no alcanza y su tarjeta es rechazada' },
-    { email: 'sin.saldo@aquavida.test', pw: 'Vaso-Nuevo-29', name: 'Pedro Nuevo', bal: 0, card: null, ml: 0, desc: 'RD$0 y sin tarjetas' },
+    { email: 'estudiante@aquavida.test', pw: 'Botella-Azul-58', name: 'Ana Estudiante', role: 'usuario', label: 'Comprador', bal: 15000, card: 'v4242', ml: 3000, desc: 'Compra agua con su saldo (RD$150) y su Visa de prueba' },
+    { email: 'admin@aquavida.test', pw: 'Gestor-Campus-86', name: 'Administración AquaVida', role: 'admin', label: 'Administrador', bal: 0, card: null, ml: 0, desc: 'Ve el dispensador, las ventas, el nivel y la temperatura' },
   ];
   const ECO = [
     ['¿Sabías que?', '91 %', 'del plástico en República Dominicana no se recicla.'],
@@ -225,7 +288,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     ['Campus UCE', '79.4 %', 'de los encuestados compra al menos una botella al día.'],
     ['Clima', '82.8 g', 'de CO₂e se evitan por cada botella que no se fabrica.'],
   ];
-  const KEY = 'aquavida-demo-v1';
+  const KEY = 'aquavida-demo-v2';
 
   /* ---------- Contraseñas (PBKDF2 con sal; se guarda sólo el hash) ---------- */
   async function hashPw(pw, salt) {
@@ -257,17 +320,20 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
         [750, 750, 500, 500, 250, 250].forEach((ml, i) => movs.push({ t: now - (5 - i) * 864e5, kind: 'Compra de agua', amt: -VOLS.find((v) => v.ml === ml).price, d: `${ml} mL · AV-01` }));
       } else if (a.bal) movs.push({ t: now - 3 * 864e5, kind: a.bal >= 5000 ? 'Recarga' : 'Saldo de prueba', amt: a.bal, d: a.bal >= 5000 ? 'Mastercard •••• 4444' : 'Saldo inicial' });
       const tc = TEST_CARDS.find((c) => c.key === a.card);
-      users[a.email] = { name: a.name, salt, hash: await hashPw(a.pw, salt), bal: a.bal, ml: a.ml, fails: 0, lockUntil: 0,
+      users[a.email] = { name: a.name, role: a.role, salt, hash: await hashPw(a.pw, salt), bal: a.bal, ml: a.ml, fails: 0, lockUntil: 0,
         cards: tc ? [{ id: randHex(4), brand: tc.brand, last4: tc.last4, outcome: tc.outcome, holder: a.name }] : [], movs: movs.reverse() };
     }
-    st = { v: 1, users, session: null, lastSeen: 0, comML: 3420000, level: 0.62 };
+    // ventas: registro de todas las compras (lo ve el administrador)
+    const ventas = [750, 750, 500, 500, 250, 250].map((ml, i) => ({ t: now - (5 - i) * 864e5, ml, price: VOLS.find((v) => v.ml === ml).price, who: 'Ana Estudiante' })).reverse();
+    st = { v: 2, users, session: null, lastSeen: 0, comML: 3420000, level: 0.62, ventas };
     save();
   }
   async function load() {
-    try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 1 && s.users) { st = s; return; } } } catch { /* datos dañados: se vuelven a crear */ }
+    try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 2 && s.users) { st = s; return; } } } catch { /* datos dañados: se vuelven a crear */ }
     await seed();
   }
   const me = () => (st.session ? st.users[st.session] : null);
+  const isAdmin = () => me()?.role === 'admin';
 
   /* ---------- Dispensador simulado ---------- */
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -280,86 +346,154 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     dev.code = [...a].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join(''); dev.exp = Date.now() + 120000; dev.reservedBy = null;
   }
 
-  /* ---------- Pantalla de la app ---------- */
+  /* ---------- 1) Pantalla de inicio de sesión (separada de la simulación) ---------- */
+  function showLogin() {
+    stopPoll();
+    $('#appScreen').hidden = true; $('#loginScreen').hidden = false;
+    $('#regBox').hidden = true; $('#loginBox').hidden = false;
+    $('#loginErr').hidden = true; $('#pw').value = '';
+    document.title = 'Iniciar sesión · AquaVida';
+  }
+  function showApp() {
+    const u = me();
+    $('#loginScreen').hidden = true; $('#appScreen').hidden = false;
+    document.title = 'AquaVida · Demo';
+    $('#whoName').textContent = u.name;
+    $('#whoRole').textContent = u.role === 'admin' ? 'Administrador' : 'Comprador';
+    $('#phoneLabel').textContent = u.role === 'admin' ? 'Panel del administrador' : 'Tu celular · app AquaVida';
+    buildTabs();
+    go(u.role === 'admin' ? 'panel' : 'inicio');
+    bootModel(); // el modelo 3D se carga sólo después de entrar
+  }
+  function logout() { st.session = null; save(); dev.reservedBy = null; showLogin(); $('#email').focus(); }
+
+  async function doLogin(emailValue, pwValue) {
+    const err = $('#loginErr'); const btn = $('#loginBtn');
+    err.hidden = true;
+    const key = emailValue.trim().toLowerCase(); const u = st.users[key];
+    if (!key || !pwValue) { err.textContent = 'Escribe tu correo y tu contraseña.'; err.hidden = false; return; }
+    btn.disabled = true; btn.textContent = 'Entrando…';
+    try {
+      if (u && u.lockUntil > Date.now()) throw new Error('Demasiados intentos. Espera 15 minutos.');
+      const h = await hashPw(pwValue, u ? u.salt : 'x');
+      if (!u || !samePw(h, u.hash)) {
+        if (u) { u.fails++; if (u.fails >= 5) { u.lockUntil = Date.now() + 15 * 60e3; u.fails = 0; } save(); }
+        throw new Error('Correo o contraseña incorrectos.');
+      }
+      u.fails = 0; st.session = key; st.lastSeen = Date.now(); save(); $('#pw').value = '';
+      showApp();
+    } catch (x) { err.textContent = x.message; err.hidden = false; $('#pw').focus(); }
+    finally { btn.disabled = false; btn.textContent = 'Entrar'; }
+  }
+  $('#loginForm').addEventListener('submit', (e) => { e.preventDefault(); doLogin($('#email').value, $('#pw').value); });
+  $('#verClave').addEventListener('click', (e) => {
+    const pw = $('#pw'); const ver = pw.type === 'password';
+    pw.type = ver ? 'text' : 'password';
+    e.currentTarget.textContent = ver ? 'Ocultar' : 'Mostrar'; e.currentTarget.setAttribute('aria-pressed', String(ver));
+  });
+  $('#toRegistro').addEventListener('click', () => { $('#loginBox').hidden = true; $('#regBox').hidden = false; $('#rn').focus(); });
+  $('#toLogin').addEventListener('click', () => { $('#regBox').hidden = true; $('#loginBox').hidden = false; $('#email').focus(); });
+  // Tarjetas de las 2 cuentas de prueba: un toque y entra.
+  function icono(tipo) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+    const d = tipo === 'admin' ? ['M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z', 'M9 12l2 2 4-4'] : ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21c0-4 3.6-6 8-6s8 2 8 6'];
+    for (const p of d) { const n = document.createElementNS(ns, 'path'); n.setAttribute('d', p); svg.append(n); }
+    return svg;
+  }
+  for (const a of ACCOUNTS) {
+    $('#roles').append(el('button', { class: 'rol', type: 'button', 'aria-label': `Entrar como ${a.label} (${a.email})`,
+      onclick: () => { $('#email').value = a.email; $('#pw').value = a.pw; doLogin(a.email, a.pw); } },
+      el('span', { class: 'icono' }, icono(a.role)), el('span', { class: 'nombre', text: a.label }),
+      el('span', { class: 'detalle', text: a.desc }), el('span', { class: 'cred', text: `${a.email} · ${a.pw}` })));
+  }
+  $('#regForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const err = $('#regErr'); err.hidden = true;
+    const n = $('#rn').value.trim().replace(/\s+/g, ' '); const em = $('#re').value.trim().toLowerCase(); const pw = $('#rp').value;
+    const fail = (m) => { err.textContent = m; err.hidden = false; };
+    if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(n)) return fail('Escribe tu nombre (2 a 60 letras).');
+    if (!/^[^\s@<>"']{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(em)) return fail('Escribe un correo válido.');
+    const p = pwProblem(pw, em); if (p) return fail(p);
+    if (st.users[em]) return fail('No se pudo crear la cuenta con esos datos. Si ya tienes cuenta, inicia sesión.');
+    $('#regBtn').disabled = true;
+    const salt = randHex(16);
+    st.users[em] = { name: n, role: 'usuario', salt, hash: await hashPw(pw, salt), bal: 0, ml: 0, fails: 0, lockUntil: 0, cards: [], movs: [] };
+    st.session = em; st.lastSeen = Date.now(); save(); $('#regBtn').disabled = false; $('#rp').value = '';
+    showApp();
+  });
+
+  /* ---------- 2) La simulación: app del celular (comprador) o panel (administrador) ---------- */
   const screen = $('#screen');
   let view = 'inicio';
   let poll = null;
   function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+  const TABS_USER = [['inicio', 'Inicio'], ['dispensar', 'Dispensar'], ['recargar', 'Recargar'], ['tarjetas', 'Tarjetas']];
+  const TABS_ADMIN = [['panel', 'Dispensador'], ['ventas', 'Ventas']];
+  function buildTabs() {
+    clear($('#tabs'));
+    for (const [v, label] of (isAdmin() ? TABS_ADMIN : TABS_USER)) $('#tabs').append(el('button', { type: 'button', 'data-v': v, text: label }));
+  }
   function refreshChrome() {
     const u = me();
-    $('#tabs').hidden = !u; $('#logout').hidden = !u; $('#topBalance').hidden = !u;
+    $('#topBalance').hidden = !u || u.role === 'admin';
     if (u) $('#topBalance').textContent = money(u.bal);
     document.querySelectorAll('#tabs button').forEach((b) => (b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   }
   function go(v) {
     stopPoll();
-    if (!me()) v = 'login';
+    if (!me()) return showLogin();
+    const views = isAdmin() ? { panel: vPanel, ventas: vVentas } : { inicio: vInicio, dispensar: vDispensar, recargar: vRecargar, tarjetas: vTarjetas };
+    if (!views[v]) v = isAdmin() ? 'panel' : 'inicio';
     view = v; clear(screen);
-    ({ login: vLogin, registro: vRegistro, inicio: vInicio, dispensar: vDispensar, recargar: vRecargar, tarjetas: vTarjetas }[v] || vInicio)();
+    views[v]();
     refreshChrome();
   }
   $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); });
-  $('#logout').addEventListener('click', () => { st.session = null; save(); go('login'); });
+  $('#logout').addEventListener('click', logout);
 
   // Cierre de sesión por inactividad (15 min)
   ['click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (st && st.session) { st.lastSeen = Date.now(); } }));
-  setInterval(() => { if (st && st.session && Date.now() - st.lastSeen > 15 * 60e3) { st.session = null; save(); go('login'); } }, 30000);
+  setInterval(() => { if (st && st.session && Date.now() - st.lastSeen > 15 * 60e3) logout(); }, 30000);
 
-  function vLogin() {
-    const email = el('input', { id: 'email', type: 'email', autocomplete: 'username', maxlength: 254 });
-    const pw = el('input', { id: 'pw', type: 'password', autocomplete: 'current-password', maxlength: 128 });
-    const err = el('div', { class: 'alert error', role: 'alert', hidden: true });
-    const btn = el('button', { class: 'btn primary block', type: 'submit', text: 'Entrar' });
-    const form = el('form', { class: 'stack', novalidate: true }, el('label', { for: 'email' }, 'Correo', email), el('label', { for: 'pw' }, 'Contraseña', pw), err, btn);
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault(); err.hidden = true;
-      const key = email.value.trim().toLowerCase(); const u = st.users[key];
-      btn.disabled = true; btn.textContent = 'Verificando…';
-      try {
-        if (u && u.lockUntil > Date.now()) throw new Error('Demasiados intentos. Espera 15 minutos.');
-        const h = await hashPw(pw.value, u ? u.salt : 'x');
-        if (!u || !samePw(h, u.hash)) {
-          if (u) { u.fails++; if (u.fails >= 5) { u.lockUntil = Date.now() + 15 * 60e3; u.fails = 0; } save(); }
-          throw new Error('Correo o contraseña incorrectos.');
-        }
-        u.fails = 0; st.session = key; st.lastSeen = Date.now(); save(); pw.value = ''; go('inicio');
-      } catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Entrar'; }
-    });
-    const accts = el('div', { class: 'stack' });
-    for (const a of ACCOUNTS) {
-      accts.append(el('button', { class: 'btn', type: 'button', onclick: () => { email.value = a.email; pw.value = a.pw; btn.focus(); } },
-        el('span', { class: 'acct' }, el('b', { text: a.email }), el('span', { class: 'small muted', text: `${a.desc} · contraseña ${a.pw}` }))));
-    }
+  /* ---------- Vistas del administrador ---------- */
+  function vPanel() {
+    const kpi = (label) => { const b = el('b'); return [el('div', { class: 'kpi' }, el('span', { text: label }), b), b]; };
+    const [kNivel, bNivel] = kpi('Depósito principal'); const [kSec, bSec] = kpi('Depósito frío');
+    const [kTemp, bTemp] = kpi('Temperatura del agua'); const [kComp, bComp] = kpi('Compresor');
+    const [kHoy, bHoy] = kpi('Vendido hoy'); const [kCom, bCom] = kpi('Botellas evitadas');
+    const aviso = el('div', { class: 'alert warn', hidden: true, text: 'Nivel bajo: reabastece el depósito principal.' });
+    const pintar = () => {
+      const hoy = new Date().toDateString();
+      const L = st.ventas.filter((v) => new Date(v.t).toDateString() === hoy).reduce((s, v) => s + v.ml, 0) / 1000;
+      bNivel.textContent = `${Math.round(st.level * 100)} %`; bSec.textContent = `${Math.round(dev.sec * 100)} %`;
+      bTemp.textContent = `${F1.format(dev.temp)} °C`; bComp.textContent = dev.comp ? 'Enfriando' : 'En reposo';
+      bHoy.textContent = `${F1.format(L)} L`; bCom.textContent = F0.format(st.comML / 500);
+      aviso.hidden = st.level >= 0.2;
+    };
+    pintar(); poll = setInterval(pintar, 500);
     screen.append(el('div', { class: 'stack' },
-      el('h2', { text: 'Iniciar sesión' }), form,
-      el('p', { class: 'small muted' }, '¿No tienes cuenta? ', el('button', { class: 'link', type: 'button', text: 'Crear una cuenta', onclick: () => go('registro') })),
-      el('p', { class: 'label', text: 'Cuentas de prueba (toca una)' }), accts));
+      el('div', {}, el('h2', { text: 'AquaVida AV-01' }), el('p', { class: 'small muted', text: 'Edificio I · en línea' })),
+      el('div', { class: 'estado' }, kNivel, kSec, kTemp, kComp, kHoy, kCom), aviso,
+      el('p', { class: 'small muted', text: 'Termostato: enfría a 8 °C (enciende a 9.5 °C) y nunca deja bajar de 2 °C para que el agua no se congele.' }),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn primary', type: 'button', text: 'Reabastecer depósito', onclick: () => { st.level = 1; save(); pintar(); } }),
+        el('button', { class: 'btn', type: 'button', text: 'Simular nivel bajo', onclick: () => { st.level = 0.12; save(); pintar(); } }))));
   }
-
-  function vRegistro() {
-    const name = el('input', { id: 'rn', autocomplete: 'name', maxlength: 60 });
-    const email = el('input', { id: 're', type: 'email', autocomplete: 'email', maxlength: 254 });
-    const pw = el('input', { id: 'rp', type: 'password', autocomplete: 'new-password', maxlength: 128 });
-    const err = el('div', { class: 'alert error', role: 'alert', hidden: true });
-    const btn = el('button', { class: 'btn primary block', type: 'submit', text: 'Crear cuenta' });
-    const form = el('form', { class: 'stack', novalidate: true },
-      el('label', { for: 'rn' }, 'Nombre', name), el('label', { for: 're' }, 'Correo', email),
-      el('label', { for: 'rp' }, 'Contraseña', pw, el('span', { class: 'small muted', text: 'Mínimo 10 caracteres. Evita contraseñas comunes.' })), err, btn);
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault(); err.hidden = true;
-      const n = name.value.trim().replace(/\s+/g, ' '); const em = email.value.trim().toLowerCase();
-      const fail = (m) => { err.textContent = m; err.hidden = false; };
-      if (!/^[\p{L}][\p{L}\s.'-]{1,59}$/u.test(n)) return fail('Escribe tu nombre (2 a 60 letras).');
-      if (!/^[^\s@<>"']{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(em)) return fail('Escribe un correo válido.');
-      const p = pwProblem(pw.value, em); if (p) return fail(p);
-      if (st.users[em]) return fail('No se pudo crear la cuenta con esos datos. Si ya tienes cuenta, inicia sesión.');
-      btn.disabled = true;
-      const salt = randHex(16);
-      st.users[em] = { name: n, salt, hash: await hashPw(pw.value, salt), bal: 0, ml: 0, fails: 0, lockUntil: 0, cards: [], movs: [] };
-      st.session = em; st.lastSeen = Date.now(); save(); go('inicio');
-    });
-    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Crear cuenta' }), form,
-      el('button', { class: 'link small', type: 'button', text: 'Volver a iniciar sesión', onclick: () => go('login') })));
+  function vVentas() {
+    const list = el('ul', { class: 'list' });
+    if (!st.ventas.length) list.append(el('li', { class: 'muted', text: 'Todavía no hay ventas.' }));
+    for (const v of st.ventas.slice(0, 12)) {
+      list.append(el('li', {}, el('div', {}, el('b', { text: `${v.ml} mL · ${v.who}` }), el('div', { class: 'small muted', text: when(v.t) })),
+        el('span', { class: 'amt pos', text: `+${money(v.price)}` })));
+    }
+    const total = st.ventas.reduce((s, v) => s + v.price, 0); const L = st.ventas.reduce((s, v) => s + v.ml, 0) / 1000;
+    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Ventas' }),
+      el('div', { class: 'kpis' },
+        el('div', { class: 'kpi' }, el('span', { text: 'Ventas' }), el('b', { text: F0.format(st.ventas.length) })),
+        el('div', { class: 'kpi' }, el('span', { text: 'Litros' }), el('b', { text: F1.format(L) })),
+        el('div', { class: 'kpi' }, el('span', { text: 'Ingresos' }), el('b', { text: money0(total) }))),
+      el('p', { class: 'label', text: 'Últimas compras' }), list));
   }
 
   function vInicio() {
@@ -459,6 +593,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   const httpErr = (status, msg) => Object.assign(new Error(msg), { status });
   function reserve(code) {
     if (!st.session) throw httpErr(401, 'Inicia sesión para continuar.');
+    if (isAdmin()) throw httpErr(403, 'La cuenta de administrador no compra agua. Entra como comprador.');
     if (dev.job) throw httpErr(409, 'El dispensador está sirviendo agua. Espera un momento.');
     if (st.level < 0.05) throw httpErr(409, 'El dispensador está fuera de servicio por nivel bajo.');
     if (String(code || '').toUpperCase() !== dev.code || Date.now() > dev.exp) throw httpErr(404, 'Código inválido o vencido. Usa el que aparece ahora en la pantalla.');
@@ -472,7 +607,9 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     if (dev.job) throw httpErr(409, 'El dispensador está ocupado.');
     if (dev.reservedBy !== st.session || Date.now() > dev.exp) throw httpErr(409, 'El código venció. Escanea el código nuevo.');
     if (u.bal < v.price) throw httpErr(402, 'Saldo insuficiente. Recarga tu saldo para continuar.');
+    if (u.role === 'admin') throw httpErr(403, 'La cuenta de administrador no compra agua. Entra como comprador.');
     u.bal -= v.price; u.movs.unshift({ t: Date.now(), kind: 'Compra de agua', amt: -v.price, d: `${v.ml} mL · AV-01` });
+    st.ventas.unshift({ t: Date.now(), ml: v.ml, price: v.price, who: u.name }); if (st.ventas.length > 60) st.ventas.length = 60;
     // Se guarda la compra en curso: si alguien recarga la página, la dispensación termina igual.
     dev.job = { ml: v.ml, got: 0, user: st.session, start: Date.now() }; st.job = dev.job;
     save(); refreshChrome(); showDispensing(v.ml);
@@ -524,7 +661,9 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     catch (x) { res = { ok: false, status: x.status || 500, data: { error: x.message } }; }
     frame.contentWindow.postMessage({ type: 'av-rpc-res', id: m.id, ...res }, '*');
   });
+  let modelBooted = false;
   function bootModel() {
+    if (modelBooted) return; modelBooted = true;
     const src = $('#m3d-src').textContent.trim();
     if (!src || src === '__M3D__') { $('#m3dMsg').textContent = 'El modelo 3D no está incluido en esta copia.'; return; }
     const bytes = Uint8Array.from(atob(src), (ch) => ch.charCodeAt(0));
@@ -725,20 +864,19 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     b.dataset.armed = ''; b.textContent = 'Reiniciar la demostración';
     dev.job = null; dev.done = null; dev.sec = 0.9; dev.temp = 14.5; dev.comp = false; newCode(); stopPoll();
     try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
-    await seed(); go('login');
+    await seed(); showLogin();
   });
 
   (async () => {
-    clear(screen).append(el('p', { class: 'muted', text: 'Preparando la demostración…' }));
     await load();
-    if (st.session && Date.now() - st.lastSeen > 15 * 60e3) { st.session = null; save(); }
+    if (st.session && (!st.users[st.session] || Date.now() - st.lastSeen > 15 * 60e3)) { st.session = null; save(); }
     newCode();
     if (st.job && st.job.ml && st.users[st.job.user]) { dev.job = st.job; dev.job.got = 0; }
-    if (dev.job && dev.job.user === st.session) showDispensing(dev.job.ml);
-    else go(st.session ? 'inicio' : 'login');
+    // Primero se inicia sesión: sin sesión sólo se ve la pantalla de entrada.
+    if (st.session) { showApp(); if (dev.job && dev.job.user === st.session) showDispensing(dev.job.ml); }
+    else showLogin();
     setInterval(simTick, 200);
     requestAnimationFrame(loop);
-    bootModel();
   })();
 })();
 </script>

@@ -35,7 +35,17 @@
           <div class="pwr"><span>Potencia ahora</span><b id="pwrNow">0.0 W</b></div>
           <button class="btn" id="btnCam">Vista general</button>
         </div>
-        <div id="caption" aria-live="polite"><span class="eyebrow" id="capStep">En reposo</span><h3 id="capTitle">Pantalla de educación ambiental</h3><p id="capText"></p></div>
+        <div id="caption"><div aria-live="polite"><span class="eyebrow" id="capStep">En reposo</span><h3 id="capTitle">Pantalla de educación ambiental</h3><p id="capText"></p></div>
+          <div class="presenter" id="presenter" hidden>
+            <p class="prestxt" id="presTxt" aria-live="polite"></p>
+            <div class="presbtns">
+              <button class="btn" type="button" id="presPrev">‹ Anterior</button>
+              <button class="btn primary" type="button" id="presNext">Siguiente ›</button>
+              <button class="btn" type="button" id="presPlay">Seguir solo</button>
+              <button class="btn" type="button" id="presExit">Salir</button>
+            </div>
+          </div>
+        </div>
         <div id="loading">Cargando el modelo 3D…</div>
       </div>
 

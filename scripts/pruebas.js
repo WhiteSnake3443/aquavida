@@ -65,6 +65,14 @@ const csFrom = (url) => new URL(url).searchParams.get('cs');
   ok(!page.headers.get('x-powered-by'), 'No revela la tecnología del servidor');
   ok([302, 421].includes(await rawHost('evil.example')), 'Rechaza Host ajeno (DNS rebinding)');
 
+  console.log('\nPrimero se inicia sesión');
+  for (const p of ['/simulador', '/modelo-3d?modo=vivo', '/app']) {
+    const r = await fetch(BASE + p, { redirect: 'manual' });
+    ok(r.status === 302 && r.headers.get('location') === '/login?next=' + encodeURIComponent(p), `${p.split('?')[0]} sin sesión lleva al inicio de sesión`, `${r.status} ${r.headers.get('location')}`);
+  }
+  const demo = await (await fetch(`${BASE}/api/demo/cuentas`)).json();
+  ok(demo.cuentas.length === 2 && demo.cuentas.some((c) => c.role === 'admin') && demo.cuentas.some((c) => c.role === 'usuario'), 'El inicio de sesión muestra sólo 2 cuentas: comprador y administrador');
+
   console.log('\nInicio de sesión');
   const est = acct('estudiante@aquavida.test');
   const a = new Client();

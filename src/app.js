@@ -74,13 +74,16 @@ function createApp() {
 
   // ---- Páginas ----
   const page = (file) => (req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, file)); };
-  app.get('/', (req, res) => res.redirect(req.user ? '/app' : '/login'));
-  app.get('/login', (req, res) => (req.user ? res.redirect('/app') : page('login.html')(req, res)));
-  app.get('/registro', (req, res) => (req.user ? res.redirect('/app') : page('registro.html')(req, res)));
-  app.get('/app', (req, res) => (req.user ? page('app.html')(req, res) : res.redirect('/login')));
-  app.get('/admin', (req, res) => (req.user?.role === 'admin' ? page('admin.html')(req, res) : res.status(404).type('text').send('No encontrado')));
-  app.get('/simulador', page('simulador.html'));
-  app.get('/modelo-3d', page('modelo-3d.html'));
+  // Primero se inicia sesión; después se tiene acceso a la app, el simulador y el modelo 3D.
+  const inicio = (u) => (u.role === 'admin' ? '/admin' : '/app');
+  const conSesion = (file) => (req, res) => (req.user ? page(file)(req, res) : res.redirect('/login?next=' + encodeURIComponent(req.originalUrl)));
+  app.get('/', (req, res) => res.redirect(req.user ? inicio(req.user) : '/login'));
+  app.get('/login', (req, res) => (req.user ? res.redirect(inicio(req.user)) : page('login.html')(req, res)));
+  app.get('/registro', (req, res) => (req.user ? res.redirect(inicio(req.user)) : page('registro.html')(req, res)));
+  app.get('/app', conSesion('app.html'));
+  app.get('/admin', (req, res) => (req.user?.role === 'admin' ? page('admin.html')(req, res) : req.user ? res.status(404).type('text').send('No encontrado') : res.redirect('/login?next=/admin')));
+  app.get('/simulador', conSesion('simulador.html'));
+  app.get('/modelo-3d', conSesion('modelo-3d.html'));
 
   // ---- API ----
   const api = express.Router();
@@ -138,7 +141,7 @@ function createApp() {
     }
     S.createSession(req, res, user.id);
     S.audit(req, user.id, 'login');
-    res.json({ ok: true });
+    res.json({ ok: true, role: user.role });
   });
 
   api.post('/auth/2fa', limiter(15 * 60e3, 10, 'Demasiados intentos. Espera 15 minutos.'), (req, res) => {
@@ -151,7 +154,7 @@ function createApp() {
     S.destroySession(req, res);
     S.createSession(req, res, u.id);
     S.audit(req, u.id, 'login');
-    res.json({ ok: true });
+    res.json({ ok: true, role: u.role });
   });
 
   api.post('/auth/logout', (req, res) => {
@@ -170,7 +173,8 @@ function createApp() {
 
   api.get('/demo/cuentas', (req, res) => {
     if (!cfg.DEMO_MODE) return bad(res, 'No encontrado', 404);
-    res.json({ cuentas: CUENTAS.map(({ email, password, descripcion }) => ({ email, password, descripcion })) });
+    // Sólo se muestran las cuentas con etiqueta: un comprador y un administrador.
+    res.json({ cuentas: CUENTAS.filter((c) => c.etiqueta).map(({ email, password, role, etiqueta, descripcion }) => ({ email, password, role, etiqueta, descripcion })) });
   });
 
   // Usuario

@@ -273,7 +273,8 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const dev = { code: '', exp: 0, reservedBy: null, job: null, done: null, temp: 14.5, comp: false, sec: 0.9, t0: performance.now() };
   // Sistema de enfriamiento del depósito secundario (mismos valores que el modelo 3D)
-  const COOL = { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, enfriaCps: 0.45, calientaCps: 0.015 };
+  // Agua FRÍA: el compresor enfría hasta 8 °C; minimo = corte anticongelante (2 °C). No hay calentador.
+  const COOL = { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, minimo: 2.0, enfriaCps: 0.45, calientaCps: 0.015 };
   function newCode() {
     const a = new Uint32Array(6); crypto.getRandomValues(a);
     dev.code = [...a].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join(''); dev.exp = Date.now() + 120000; dev.reservedBy = null;
@@ -682,12 +683,12 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   function simTick() {
     const now = performance.now();
     const dt = Math.min(1.5, (now - last) / 1000); last = now;
-    // Termostato: el compresor enciende a ≥ 9.5 °C y apaga a 8.0 °C
-    if (dev.sec > 0.10) {
+    // Termostato: el compresor enfría; enciende a ≥ 9.5 °C, apaga a 8.0 °C y nunca deja bajar de 2 °C (anticongelante)
+    if (dev.sec > 0.10 && dev.temp > COOL.minimo) {
       if (!dev.comp && dev.temp >= COOL.objetivo + COOL.histeresis) dev.comp = true;
       else if (dev.comp && dev.temp <= COOL.objetivo) dev.comp = false;
     } else dev.comp = false;
-    if (dev.comp) dev.temp = Math.max(COOL.objetivo - 0.1, dev.temp - COOL.enfriaCps * dt);
+    if (dev.comp) dev.temp = Math.max(COOL.objetivo - 0.1, COOL.minimo, dev.temp - COOL.enfriaCps * dt);
     else dev.temp += (COOL.ambiente - dev.temp) * Math.min(1, COOL.calientaCps * dt * 0.25);
     if (dev.job) {
       // 2 L/min según el tiempo real transcurrido (no depende de cuántos cuadros dibuje el navegador)

@@ -77,12 +77,13 @@ class VirtualDevice {
       if (ml > 0 && v2 + ml > 0) this.temp = (v2 * this.temp + ml * CO.ambiente) / (v2 + ml);
       this.main -= ml / cfg.TANK_MAIN_ML; this.sec += ml / cfg.TANK_SEC_ML;
     }
-    // Termostato del compresor (DS18B20 → ESP32 → relé SSR): enciende a ≥ 9.5 °C y apaga a 8.0 °C.
-    if (this.sec > 0.10) {
+    // Termostato del compresor (DS18B20 → ESP32 → relé SSR): enfría el agua; enciende a ≥ 9.5 °C y apaga a 8.0 °C.
+    // Corte anticongelante: a ≤ 2 °C el compresor se apaga siempre, así el agua nunca llega a congelarse.
+    if (this.sec > 0.10 && this.temp > CO.minimo) {
       if (!this.comp && this.temp >= CO.objetivo + CO.histeresis) this.comp = true;
       else if (this.comp && this.temp <= CO.objetivo) this.comp = false;
     } else this.comp = false;
-    if (this.comp) this.temp = Math.max(CO.objetivo - 0.1, this.temp - CO.enfriaCps * dt);
+    if (this.comp) this.temp = Math.max(CO.objetivo - 0.1, CO.minimo, this.temp - CO.enfriaCps * dt);
     else this.temp += (CO.ambiente - this.temp) * Math.min(1, CO.calientaCps * dt * 0.25);
     for (const [n, exp] of this.seen) if (exp < Date.now() - 60e3) this.seen.delete(n);
 

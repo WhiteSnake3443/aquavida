@@ -130,8 +130,8 @@ const CONFIG = {
       specs: ['Interruptor de boya vertical', 'Señal digital (contacto seco)'],
       anim: 'El flotador sube y baja con el agua.' },
     { id: 'temp', corto: 'Sensor DS18B20', nombre: 'Sensor de temperatura DS18B20', cat: 'Sensores', costo: 350, estado: 'Estimado',
-      que: 'Sonda sumergible que mide la temperatura del agua en el depósito secundario. Con esta lectura el ESP32 controla el termostato del compresor (enciende a ≥ 9.5 °C y apaga a 8.0 °C) y muestra el dato en pantalla.',
-      specs: ['DS18B20 encapsulado en acero inoxidable', 'Rango −55 a 125 °C, precisión ±0.5 °C', 'Control termostático con histéresis (8.0–9.5 °C) vía bus 1‑Wire'],
+      que: 'Sonda sumergible que mide la temperatura del agua en el depósito secundario. Con esta lectura el ESP32 controla el termostato del compresor para vender agua fría: lo enciende a ≥ 9.5 °C y lo apaga al llegar a 8.0 °C, y como seguridad anticongelante lo corta siempre a 2 °C para que el agua nunca se congele. También muestra la temperatura en pantalla.',
+      specs: ['DS18B20 encapsulado en acero inoxidable', 'Rango −55 a 125 °C, precisión ±0.5 °C', 'Control termostático con histéresis (8.0–9.5 °C) vía bus 1‑Wire', 'Corte anticongelante a 2 °C (el agua se congela a 0 °C)'],
       anim: 'Se ilumina en cada lectura; el dato viaja por su cable hasta el ESP32 para decidir si activa el compresor.' },
     { id: 'bomba2', corto: 'Bomba secundaria', nombre: 'Bomba secundaria (salida)', cat: 'Hidráulico', costo: 1388, estado: 'Cotizado',
       que: 'Lleva el agua del depósito secundario a la salida, pasando por la cámara UV y el sensor de flujo. Sólo se enciende durante la dispensación (canal 2 del módulo de relés).',
@@ -215,8 +215,9 @@ const CONFIG = {
     tempAmbiente: 26.4,
     tempObjetivo: 8.0,
     histeresis: 1.5,            // enciende a >= 9.5 °C, apaga a <= 8.0 °C
+    tempMinima: 2.0,            // corte anticongelante: el compresor nunca deja bajar el agua de 2 °C (se congela a 0 °C)
     tasaEnfriamientoCps: 0.45,  // °C/s simulados para observar el enfriamiento en vivo
-    tasaCalentamientoCps: 0.015,// ganancia térmica ambiental lenta (°C/s)
+    tasaCalentamientoCps: 0.015,// el ambiente entibia el agua lentamente con el compresor apagado (no hay calentador)
   },
 
   energia: {
@@ -1456,8 +1457,8 @@ function physicsDemo(dt) {
     S.pulses = Math.floor(S.sensorML / 1000 * H.pulsosPorLitro);
   }
   if (S.refilling) { S.tank1 = Math.min(1, S.tank1 + 0.22 * dt); if (S.tank1 >= 1) S.refilling = false; }
-  // Termostato del sistema de enfriamiento (enciende a ≥ 9.5 °C y apaga a 8.0 °C)
-  if (UI.cold && S.tank2 > 0.10) {
+  // Termostato del sistema de enfriamiento (enciende a ≥ 9.5 °C, apaga a 8.0 °C, corte anticongelante a 2 °C)
+  if (UI.cold && S.tank2 > 0.10 && S.temp > RF.tempMinima) {
     if (!S.active.compresor && S.temp >= RF.tempObjetivo + RF.histeresis) {
       S.active.compresor = true; pulseCtrl();
     } else if (S.active.compresor && S.temp <= RF.tempObjetivo) {
@@ -1467,7 +1468,7 @@ function physicsDemo(dt) {
     S.active.compresor = false;
   }
   if (S.active.compresor) {
-    S.temp = Math.max(RF.tempObjetivo - 0.1, S.temp - RF.tasaEnfriamientoCps * dt);
+    S.temp = Math.max(RF.tempObjetivo - 0.1, RF.tempMinima, S.temp - RF.tasaEnfriamientoCps * dt);
   } else {
     const gain = UI.cold ? RF.tasaCalentamientoCps : RF.tasaCalentamientoCps * 6;
     S.temp += (RF.tempAmbiente - S.temp) * Math.min(1, gain * dt * 0.25);
@@ -1914,7 +1915,8 @@ $('#btnAuto').addEventListener('click', e => {
 $('#btnStop').addEventListener('click', () => { stopAll(); });
 $('#btnLow').addEventListener('click', () => { S.refilling = false; S.tank1 = 0.14; });
 $('#btnFill').addEventListener('click', () => { S.refilling = true; if (S.screen === 'oos') S.screen = 'idle'; addLog({ alert: true, text: 'Reabastecimiento del depósito principal' }); });
-$('#btnWarm').addEventListener('click', () => { S.temp = 24.0; });
+// Simula que llega agua nueva a temperatura ambiente al depósito frío: el termostato enciende el compresor y la enfría a 8 °C.
+$('#btnWarm').addEventListener('click', () => { S.temp = Math.max(S.temp, RF.tempAmbiente - 2); });
 $('#spd').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; S.speed = +b.dataset.sp;
   $('#spd').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -2056,7 +2058,7 @@ function renderEnergy() {
     <tr><td>Costo de luz por mes (RD$${EN.tarifaKWh}/kWh)</td><td></td><td></td><td class="n">${money(em.kWhDia * 30 * EN.tarifaKWh)}</td></tr>
     <tr><td>Litros por kWh (IDA‑05)</td><td></td><td></td><td class="n">${st.L > 0 ? f0(st.L / em.kWhDia) : '—'}</td></tr></tfoot>`;
   $('#eIntro').textContent = UI.cold
-    ? 'Con el sistema de enfriamiento activo en el depósito secundario (8 °C), el compresor y el ventilador del condensador representan la mayor parte de la demanda eléctrica y suben según los litros enfriados.'
+    ? 'AquaVida vende agua fría: el sistema de enfriamiento mantiene el depósito secundario en 8 °C y nunca la deja bajar de 2 °C (no se congela). El compresor y el ventilador del condensador representan la mayor parte de la demanda eléctrica y suben según los litros enfriados.'
     : 'Sistema de enfriamiento apagado. El consumo fijo lo ponen el ESP32 y la pantalla; las bombas, la válvula y la lámpara UV sólo consumen mientras se dispensa.';
   // comparación
   const ref = EN.referenciaCompletaKWhDia; const mx = Math.max(ref, em.kWhDia);

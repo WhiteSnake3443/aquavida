@@ -63,7 +63,9 @@ module.exports = Object.freeze({
   FLOW_ML_S: 2000 / 60,           // 2 L/min
   SIM_SPEED: Math.min(10, Math.max(0.25, Number(process.env.SIM_VELOCIDAD) || 1)),
   // Sistema de enfriamiento del depósito secundario (mismos valores que el modelo 3D v2)
-  COOLING: { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, enfriaCps: 0.45, calientaCps: 0.015 },
+  // Se vende agua FRÍA: el compresor la enfría hasta 8 °C. minimo = corte anticongelante (nunca baja de 2 °C; el agua se congela a 0 °C).
+  // calientaCps = ganancia de calor natural del ambiente cuando el compresor está apagado (no hay calentador).
+  COOLING: { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, minimo: 2.0, enfriaCps: 0.45, calientaCps: 0.015 },
   CODE_TTL_MS: 120e3,
   CODE_RESERVE_MS: 180e3,
 

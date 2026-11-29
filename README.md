@@ -54,8 +54,9 @@ Three.js (0.160) y la fuente Baloo 2 se sirven desde `node_modules`, sin CDN ext
 
 **Sistema de enfriamiento (v2):** el modelo incluye compresor hermético (1/6 HP), condensador aleteado con ventilador,
 depósito de refrigerante con manómetro y filtro secador, válvula de expansión termostática, serpentín evaporador externo
-alrededor del depósito secundario, tuberías de cobre y relé SSR para el compresor de 110 V. El termostato mantiene el agua
-en 8 °C (enciende a 9.5 °C); lo simula el dispensador virtual de la plataforma (y el de la demo), así que el modelo 3D,
+alrededor del depósito secundario, tuberías de cobre y relé SSR para el compresor de 110 V. AquaVida vende agua **fría**
+(no hay calentador): el termostato (sonda DS18B20 → ESP32 → relé) enfría el agua y la mantiene en 8 °C (enciende a 9.5 °C,
+apaga a 8 °C) y tiene un corte anticongelante a 2 °C para que nunca se congele; lo simula el dispensador virtual de la plataforma (y el de la demo), así que el modelo 3D,
 el simulador y el panel de administración muestran la misma temperatura y el estado del compresor.
 
 ### Demo para compartir

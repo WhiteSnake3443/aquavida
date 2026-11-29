@@ -56,7 +56,7 @@
         <div class="grp demo-only"><span class="glbl">Simular</span>
           <button class="btn" id="btnLow">Nivel bajo</button>
           <button class="btn" id="btnFill">Reabastecer</button>
-          <button class="btn" id="btnWarm">Calentar agua</button>
+          <button class="btn" id="btnWarm" title="Llega agua del tanque principal a temperatura ambiente (~24 °C); el termostato enciende el compresor y la enfría hasta 8 °C">Entra agua sin enfriar</button>
         </div>
         <div class="grp demo-only"><span class="glbl">Velocidad</span>
           <div class="seg" id="spd"><button data-sp="1" aria-pressed="true">1×</button><button data-sp="2" aria-pressed="false">2×</button><button data-sp="4" aria-pressed="false">4×</button></div>
@@ -106,7 +106,7 @@
 
       <section class="tabbody" id="tab-energia" hidden>
         <h2>Consumo de energía</h2>
-        <p class="small muted st3" id="eIntro">El sistema de enfriamiento acoplado al depósito secundario regula la temperatura del agua en 8 °C mediante control termostático. Puedes activarlo o desactivarlo abajo para comparar ambos escenarios.</p>
+        <p class="small muted st3" id="eIntro">El sistema de enfriamiento acoplado al depósito secundario enfría el agua y la mantiene en 8 °C mediante control termostático, con corte anticongelante a 2 °C para que nunca se congele. Puedes activarlo o desactivarlo abajo para comparar ambos escenarios.</p>
         <h4>Medidor en vivo</h4>
         <div class="bigline"><span class="muted">Potencia instantánea</span><b id="eNow">0.0 W</b></div>
         <canvas id="spark" width="760" height="150"></canvas>

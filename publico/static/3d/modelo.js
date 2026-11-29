@@ -1633,8 +1633,16 @@ let camGoal = null;
 function camTo(name) { if (!UI.guide) return; const c = CAMS[name]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) }; }
 controls.addEventListener('start', () => { camGoal = null; });
 
-const UI = { guide: !matchMedia('(prefers-reduced-motion: reduce)').matches, wires: true, labels: true, panels: true, cold: true, explode: false };
+// "Reducir movimiento" del sistema: se escucha en vivo (no sólo al cargar).
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+let noMotion = RM.matches, guideTouched = false;
+const UI = { guide: !noMotion, wires: true, labels: true, panels: true, cold: true, explode: false };
 $('#tgGuide').checked = UI.guide;
+RM.addEventListener('change', e => {
+  noMotion = e.matches;
+  if (noMotion) camGoal = null;                       // detener cualquier viaje de cámara en curso
+  if (!guideTouched) { UI.guide = !noMotion; $('#tgGuide').checked = UI.guide; } // respeta la elección manual
+});
 let selected = null, hovered = null;
 const raycaster = new THREE.Raycaster(); const ndc = new THREE.Vector2();
 function pick(ev) {
@@ -1860,7 +1868,7 @@ function frame(now) {
   wires.ch5.mesh.visible = UI.cold;
   // cámara guiada
   if (camGoal) {
-    const a = 1 - Math.exp(-dtR * 2.4);
+    const a = noMotion ? 1 : 1 - Math.exp(-dtR * 2.4); // con movimiento reducido la cámara salta sin animar
     camera.position.lerp(camGoal.p, a); controls.target.lerp(camGoal.t, a);
     if (camera.position.distanceTo(camGoal.p) < 0.02 && controls.target.distanceTo(camGoal.t) < 0.02) camGoal = null;
   }
@@ -1912,7 +1920,7 @@ $('#spd').addEventListener('click', e => {
   $('#spd').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
 });
 $('#btnCam').addEventListener('click', () => { const g = UI.guide; UI.guide = true; camTo('general'); UI.guide = g; });
-$('#tgGuide').addEventListener('change', e => { UI.guide = e.target.checked; if (!UI.guide) camGoal = null; });
+$('#tgGuide').addEventListener('change', e => { guideTouched = true; UI.guide = e.target.checked; if (!UI.guide) camGoal = null; });
 $('#tgExplode').addEventListener('change', e => { UI.explode = e.target.checked; if (UI.explode) { const g = UI.guide; UI.guide = true; camTo('general'); UI.guide = g; } });
 $('#tgPanels').addEventListener('change', e => { UI.panels = e.target.checked; });
 $('#tgWires').addEventListener('change', e => { UI.wires = e.target.checked; });

@@ -1,0 +1,150 @@
+/*
+  AquaVida · estilo de los paneles (usuario y administrador). Se carga después de app.css.
+  Dirección (UI UX Pro Max): minimalista/Swiss, blanco + azul de confianza, colores de estado (verde/ámbar/rojo)
+  siempre acompañados de texto, números con separadores, telemetría marcada "en vivo" con hora de actualización,
+  movimiento con propósito (entrada, conteo, niveles) y nada animado sin parar salvo indicadores de estado.
+  Todo el movimiento se apaga con "reducir movimiento".
+*/
+body.panel {
+  --bg: #f1f7fc; --surface: #ffffff; --surface-2: #f1f6fa; --ink: #0f172a; --ink-2: #475569; --line: #dbe6ef;
+  --accent: #0369a1; --accent-ink: #ffffff; --accent-soft: #e0f2fe; --accent-2: #0ea5e9;
+  --ok: #15803d; --ok-soft: #dcfce7; --warn: #b45309; --warn-soft: #fef3c7; --danger: #b91c1c; --danger-soft: #fee2e2;
+  --radius: 16px; --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(3, 105, 161, .07);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  background: linear-gradient(180deg, #e8f3fb 0, var(--bg) 280px);
+}
+@media (prefers-color-scheme: dark) {
+  body.panel {
+    --bg: #07141d; --surface: #0d1f2b; --surface-2: #12293a; --ink: #e6f1f8; --ink-2: #9fb4c4; --line: #1d3a4e;
+    --accent: #38bdf8; --accent-ink: #04212f; --accent-soft: #0c3a56; --accent-2: #7dd3fc;
+    --ok: #4ade80; --ok-soft: #0f3320; --warn: #fbbf24; --warn-soft: #3a2a0c; --danger: #f87171; --danger-soft: #3b1515;
+    --shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    background: linear-gradient(180deg, #0a2232 0, var(--bg) 280px);
+  }
+}
+
+/* Encabezado */
+.panel .top { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 20; }
+.panel .nav a { position: relative; transition: background-color .2s var(--ease), color .2s var(--ease); }
+.panel .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.panel .btn { transition: border-color .15s, background-color .15s, transform .1s, box-shadow .15s; min-height: 40px; }
+.panel .btn:active { transform: translateY(1px); }
+.panel .btn.primary:hover { box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+.envivo { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+.envivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); }
+.envivo.viejo i { background: var(--warn); }
+
+/* Tarjetas: entrada escalonada (una sola vez) */
+.panel .card { border-radius: var(--radius); border-color: color-mix(in srgb, var(--line) 80%, transparent); }
+.entra { animation: entra .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes entra { from { opacity: 0; transform: translateY(10px); } }
+.panel .card:hover { box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px rgba(3, 105, 161, .10); }
+.panel .card { transition: box-shadow .25s var(--ease); }
+
+/* KPIs con ícono */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi2 { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.kpi2 .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.kpi2 .ic.eco { background: var(--ok-soft); color: var(--ok); }
+.kpi2 span { display: block; font-size: 12.5px; color: var(--ink-2); }
+.kpi2 b { display: block; font: 600 21px var(--mono); letter-spacing: -.01em; margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+.panel .wrap > .kpis { margin: 14px 0; }
+
+/* Encabezado de sección */
+.seccion { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
+.seccion h2 { font-size: 20px; letter-spacing: -.01em; }
+
+/* ---------- Dispensadores: depósitos como medidores con umbral ---------- */
+.disp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.disp .cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tanques { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tanque { display: flex; gap: 12px; align-items: flex-end; }
+.vaso { position: relative; width: 56px; height: 120px; flex: none; border: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 10px 10px 14px 14px; overflow: hidden; background: var(--surface-2); }
+.vaso .agua { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(180deg, var(--accent-2), var(--accent)); transition: height .9s var(--ease), background-color .4s; }
+.vaso .agua::before { content: ""; position: absolute; left: -50%; right: -50%; top: -5px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--accent-2) 70%, #fff); opacity: .7; }
+.vaso.bajo { border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); }
+.vaso.bajo .agua { background: linear-gradient(180deg, #fbbf24, var(--warn)); }
+.vaso.vacio .agua { background: linear-gradient(180deg, #f87171, var(--danger)); }
+.vaso .umbral { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed color-mix(in srgb, var(--warn) 85%, transparent); }
+.tanque .dato b { display: block; font: 600 24px var(--mono); font-variant-numeric: tabular-nums; }
+.tanque .dato span { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip2 { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; }
+.chip2 svg { color: var(--accent); }
+.chip2.frio { background: var(--accent-soft); border-color: transparent; }
+
+/* ---------- Aviso al proveedor ---------- */
+.aviso-card { border-width: 1.5px; }
+.aviso-card.enviado { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.aviso-card.confirmado { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.flujo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; padding: 8px 0 4px; }
+.nodo { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 0 6px; z-index: 1; }
+.nodo .bola { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2);
+  border: 2px solid var(--line); transition: background-color .4s var(--ease), color .4s, border-color .4s, transform .4s var(--ease); }
+.nodo b { font-size: 13.5px; }
+.nodo span { font-size: 12px; color: var(--ink-2); line-height: 1.3; }
+.nodo.on .bola { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); transform: scale(1.04); }
+.nodo.alerta .bola { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.nodo.listo .bola { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+/* conectores entre nodos */
+.nodo + .nodo::before { content: ""; position: absolute; top: 27px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: var(--line); z-index: -1; }
+.nodo.on::before, .nodo.alerta::before, .nodo.listo::before { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.nodo .viaja { position: absolute; top: 22px; right: 50%; width: 100%; height: 13px; z-index: 0; pointer-events: none; overflow: visible; display: none; }
+.nodo .viaja::after { content: ""; position: absolute; top: 0; left: 0; width: 13px; height: 13px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 25%, transparent); }
+.flujo.enviando .nodo .viaja { display: block; }
+.flujo.enviando .nodo .viaja::after { animation: viaja 1.6s var(--ease) infinite; animation-delay: calc(var(--n) * .25s); }
+.flujo.respuesta .nodo:last-child .viaja { display: block; }
+.flujo.respuesta .nodo:last-child .viaja::after { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 25%, transparent); animation: vuelve 1.6s var(--ease) infinite; }
+@keyframes viaja { from { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: calc(100% - 13px); opacity: 0; } }
+@keyframes vuelve { from { left: calc(100% - 13px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { left: 0; opacity: 0; } }
+
+.pasos-aviso { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.pasos-aviso li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: start; padding: 7px 0; color: var(--ink-2); font-size: 14px; }
+.pasos-aviso li i { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); }
+.pasos-aviso li.hecho { color: var(--ink); }
+.pasos-aviso li.hecho i { border-color: var(--ok); background: var(--ok); }
+.pasos-aviso li.actual { color: var(--ink); font-weight: 600; }
+.pasos-aviso li.actual i { border-color: var(--warn); background: var(--warn-soft); }
+.pasos-aviso time { font: 12.5px var(--mono); color: var(--ink-2); }
+
+.chat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.chat-cab { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); }
+.chat-cab .av { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); flex: none; }
+.chat-cab b { color: var(--ink); display: block; font-size: 14px; }
+.burbuja { max-width: 88%; padding: 9px 12px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; white-space: pre-line; box-shadow: 0 1px 1px rgba(0, 0, 0, .05); }
+.burbuja.sale { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.burbuja.entra-msg { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.burbuja small { display: block; opacity: .8; font-size: 11.5px; margin-top: 4px; }
+.escribiendo { align-self: flex-start; display: inline-flex; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.escribiendo i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-2); animation: punto 1s infinite; }
+.escribiendo i:nth-child(2) { animation-delay: .15s; } .escribiendo i:nth-child(3) { animation-delay: .3s; }
+@keyframes punto { 50% { opacity: .25; transform: translateY(-2px); } }
+.aviso-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; }
+.cuenta { font: 600 30px var(--mono); color: var(--ok); font-variant-numeric: tabular-nums; }
+
+/* ---------- Usuario: tarjeta de saldo con olas ---------- */
+.saldo-hero { position: relative; overflow: hidden; border: 0; color: #fff; padding: 22px; background: #0369a1; min-height: 190px; }
+.saldo-hero canvas.olas-hero { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  --ola-arriba: #0c4a6e; --ola-medio: #0369a1; --ola-abajo: #0ea5e9; --ola-cinta: 186, 230, 253; }
+.saldo-hero > :not(canvas) { position: relative; }
+.saldo-hero .section-title { color: #e0f2fe; }
+.saldo-hero .big-balance { color: #fff; font-size: 44px; text-shadow: 0 2px 12px rgba(3, 40, 70, .35); }
+.saldo-hero .hola { color: #e0f2fe; font-size: 14px; }
+.saldo-hero .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .35); color: #fff; backdrop-filter: blur(4px); }
+.saldo-hero .btn:hover { background: rgba(255, 255, 255, .26); border-color: #fff; }
+.saldo-hero .btn.primary { background: #fff; color: #075985; border-color: #fff; }
+.mov-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.mov-ic.in { background: var(--ok-soft); color: var(--ok); }
+.list li .mov { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+@media (max-width: 720px) {
+  .aviso-cols { grid-template-columns: 1fr; }
+  .flujo .nodo span { display: none; }
+  .tanques { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entra, .flujo .viaja::after, .escribiendo i { animation: none !important; }
+  .vaso .agua, .nodo .bola, .panel .btn, .panel .card { transition: none; }
+  .flujo.enviando .nodo .viaja, .flujo.respuesta .nodo:last-child .viaja { display: none; }
+}

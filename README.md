@@ -71,6 +71,23 @@ alrededor del depósito secundario, tuberías de cobre y relé SSR para el compr
 apaga a 8 °C) y tiene un corte anticongelante a 2 °C para que nunca se congele; lo simula el dispensador virtual de la plataforma (y el de la demo), así que el modelo 3D,
 el simulador y el panel de administración muestran la misma temperatura y el estado del compresor.
 
+### Aviso al proveedor cuando hay poca agua
+
+Cuando el depósito principal baja del **20 %**: el sensor de nivel lo mide → el ESP32 lo reporta al servidor (telemetría
+firmada) → el servidor le escribe al proveedor de prueba por **WhatsApp y correo** (simulados, `src/proveedor.js`) →
+el proveedor confirma que va en camino → llega y rellena el depósito → el aviso se cierra solo. Los tiempos están
+acelerados (responde en ~6 s, llega en ~45 s).
+
+- **Panel de administración**: tarjeta «Aviso al proveedor» con el diagrama animado sensor → ESP32 → servidor →
+  proveedor, los pasos con su hora, la cuenta regresiva de llegada y el chat con el mensaje que recibe el proveedor.
+- **Modelo 3D**: el paquete viaja del ESP32 al servidor y al cartel «Proveedor», y la respuesta vuelve en verde.
+- **Siempre conectado**: «Nivel bajo» y «Reabastecer» del modelo 3D (en cualquier modo) cambian el dispensador de la
+  plataforma, así el panel de administración, el simulador y el modelo muestran lo mismo. En la demo para compartir pasa
+  igual entre el modelo 3D y el panel del administrador.
+
+Los paneles del usuario y del administrador usan `publico/static/css/panel.css` (estilo hecho con UI UX Pro Max:
+blanco y azul, medidores de depósito con la línea del umbral, números animados y datos marcados «en vivo»).
+
 ### Demo para compartir
 
 `npm run demo` genera `demo/aquavida-demo.html` (un solo archivo, funciona sin internet) y `demo/aquavida-demo-artifact.html`
@@ -81,7 +98,7 @@ el simulador y el panel de administración muestran la misma temperatura y el es
 
 | Comando | Qué hace |
 |---|---|
-| `npm run probar` | Ejecuta 57 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
+| `npm run probar` | Ejecuta 61 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
 | `npm run reiniciar` | Borra los datos de prueba; al hacer `npm start` se crean de nuevo |
 
 Variables opcionales: `PORT` (3000), `VAULT_PORT` (4100), `SIM_VELOCIDAD` (1 = 2 L/min reales; 4 = cuatro veces más rápido),

@@ -98,7 +98,12 @@
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', actualizar);
   }
 
-  function arrancar() { document.querySelectorAll('canvas[data-olas]').forEach(iniciar); }
+  // Arranca cada canvas una sola vez. Las páginas que crean canvases después (por ejemplo la tarjeta de saldo
+  // de la app) avisan con el evento «av-olas».
+  function arrancar() {
+    document.querySelectorAll('canvas[data-olas]:not([data-olas-on])').forEach((cv) => { cv.setAttribute('data-olas-on', ''); iniciar(cv); });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
   else arrancar();
+  window.addEventListener('av-olas', arrancar);
 })();

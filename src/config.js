@@ -66,6 +66,14 @@ module.exports = Object.freeze({
   // Se vende agua FRÍA: el compresor la enfría hasta 8 °C. minimo = corte anticongelante (nunca baja de 2 °C; el agua se congela a 0 °C).
   // calientaCps = ganancia de calor natural del ambiente cuando el compresor está apagado (no hay calentador).
   COOLING: { ambiente: 26.4, objetivo: 8.0, histeresis: 1.5, minimo: 2.0, enfriaCps: 0.45, calientaCps: 0.015 },
+  // Proveedor de agua (de prueba). Cuando el depósito principal baja del 20 % se le avisa por WhatsApp y correo (simulados).
+  // Los tiempos están acelerados para la demostración: responde en ~6 s y "llega" en ~45 s (en la vida real, minutos/horas).
+  LOW_LEVEL: 0.20,
+  SUPPLIER: {
+    nombre: 'Distribuidora Agua Clara (prueba)', canal: 'WhatsApp y correo',
+    telefono: '+1 809 555 0142', correo: 'pedidos@aguaclara.test',
+    respuestaMs: 6000, llegadaMs: 45000, llegadaReal: '30 minutos',
+  },
   CODE_TTL_MS: 120e3,
   CODE_RESERVE_MS: 180e3,
 

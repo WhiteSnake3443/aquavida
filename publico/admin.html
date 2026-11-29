@@ -6,18 +6,20 @@
   <meta name="robots" content="noindex">
   <title>Administración · AquaVida</title>
   <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/panel.css">
   <script type="module" src="/static/js/admin.js"></script>
 </head>
-<body>
+<body class="panel">
   <div class="testbar">Entorno de prueba · panel de administración</div>
   <header class="top">
     <div class="top-in">
-      <a class="brand" href="/app">
-        <svg width="26" height="30" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#1fa3cf"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <a class="brand" href="/admin">
+        <svg width="26" height="30" viewBox="0 0 34 38" aria-hidden="true"><path d="M17 1C17 1 3 16 3 24a14 14 0 0 0 28 0C31 16 17 1 17 1Z" fill="#0284c7"/><circle cx="12" cy="23" r="2.3" fill="#fff"/><circle cx="22" cy="23" r="2.3" fill="#fff"/><path d="M12.5 29q4.5 3.5 9 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
         AquaVida · Administración
       </a>
-      <nav class="nav"><a href="/app">Volver a la app</a><a href="/simulador" target="_blank" rel="noopener">Simulador</a><a href="/modelo-3d?modo=vivo" target="_blank" rel="noopener">Modelo 3D</a></nav>
-      <span class="small muted" id="updated">–</span>
+      <nav class="nav"><a href="/admin" aria-current="page">Panel</a><a href="/app">App</a><a href="/simulador" target="_blank" rel="noopener">Simulador</a><a href="/modelo-3d?modo=vivo" target="_blank" rel="noopener">Modelo 3D</a></nav>
+      <span class="envivo" id="updated" aria-live="off"><i></i>Conectando…</span>
+      <button class="btn" type="button" id="logout">Salir</button>
     </div>
   </header>
   <main class="wrap stack" id="main"><p class="muted">Cargando…</p></main>

@@ -117,6 +117,17 @@ CREATE TABLE IF NOT EXISTS audit (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS audit_user ON audit(user_id, created_at);
+-- Avisos al proveedor de agua cuando un dispensador queda con poca agua (enviado → confirmado → reabastecido)
+CREATE TABLE IF NOT EXISTS supplier_alerts (
+  id INTEGER PRIMARY KEY,
+  dispenser_id TEXT NOT NULL,
+  level REAL NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('enviado','confirmado','reabastecido')),
+  message TEXT NOT NULL,
+  reply TEXT,
+  created_at INTEGER NOT NULL, ack_at INTEGER, eta_at INTEGER, done_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS supplier_alerts_disp ON supplier_alerts(dispenser_id, created_at);
 `;
 
 const db = open('aquavida.db', SCHEMA);

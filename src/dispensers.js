@@ -6,6 +6,7 @@ const cfg = require('./config');
 const { db } = require('./db');
 const sec = require('./security');
 const { VirtualDevice, sign, verify } = require('./virtual-device');
+const prov = require('./proveedor');
 
 const devices = new Map();   // id -> VirtualDevice
 const codes = new Map();     // id -> { code, exp, reservedBy }
@@ -30,8 +31,11 @@ function init() {
     devices.set(d.id, new VirtualDevice(d.id, cfg.secrets.devices[d.id], onUplink, d));
     issueCode(d.id);
   }
+  // Cuando el proveedor "llega", rellena el depósito con el mismo comando firmado que usa el administrador.
+  prov.conectar((id) => adminCommand(id, 'reabastecer'));
   setInterval(() => {
     for (const dev of devices.values()) dev.tick(0.2 * cfg.SIM_SPEED);
+    prov.tick();
     const now = Date.now();
     for (const [id, c] of codes) if (now > c.exp && devices.get(id).state !== 'dispensando') issueCode(id);
   }, 200).unref();
@@ -47,13 +51,14 @@ function onUplink(id, msg) {
   const now = Date.now();
   if (p.type === 'telemetria') {
     const d = db.q('SELECT low_alert FROM dispensers WHERE id = ?').get(id);
-    const low = p.level_main < 0.2 ? 1 : 0;
+    const low = p.level_main < cfg.LOW_LEVEL ? 1 : 0;
     db.q('UPDATE dispensers SET level_main=?, level_sec=?, temp=?, low_alert=?, last_seen=? WHERE id=?')
       .run(p.level_main, p.level_sec, p.temp, low, now, id);
     if (low && !d.low_alert) {
       db.q('INSERT INTO audit(user_id,event,detail,created_at) VALUES(NULL,?,?,?)')
         .run('alerta_nivel_bajo', `${id}: depósito principal al ${Math.round(p.level_main * 100)} %`, now);
     }
+    prov.telemetria(id, p.level_main); // abre o cierra el aviso al proveedor
   } else if (p.type === 'progreso') {
     db.q("UPDATE orders SET dispensed_ml=?, updated_at=? WHERE id=? AND dispenser_id=? AND status='dispensando'").run(p.ml, now, p.order, id);
   } else if (p.type === 'completado') {
@@ -73,7 +78,8 @@ function dispenserInfo(id) {
   const dev = devices.get(id);
   // Niveles y temperatura en vivo del dispositivo (la base se actualiza con la telemetría cada 2 s).
   return { id: d.id, name: d.name, location: d.location, state: dev.state, level_main: dev.main,
-    level_sec: dev.sec, temp: dev.temp, compresor: !!dev.comp, low_alert: !!d.low_alert, uses: d.uses, ml_total: d.ml_total };
+    level_sec: dev.sec, temp: dev.temp, compresor: !!dev.comp, low_alert: dev.main < cfg.LOW_LEVEL, uses: d.uses, ml_total: d.ml_total,
+    aviso: prov.actual(id) };
 }
 
 // El usuario escribe (o escanea) el código que muestra la pantalla del dispensador.
@@ -178,4 +184,4 @@ function screenInfo(id) {
   };
 }
 
-module.exports = { init, reserve, createOrder, orderView, screenInfo, dispenserInfo, adminCommand, list: () => [...devices.keys()] };
+module.exports = { init, reserve, createOrder, orderView, screenInfo, dispenserInfo, adminCommand, list: () => [...devices.keys()], proveedor: prov };

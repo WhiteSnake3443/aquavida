@@ -38,8 +38,10 @@ const m3dDoc = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta
 // Se reutilizan los mismos archivos de la plataforma: el fondo animado (olas.js) y la hoja del inicio de sesión (login.css).
 const olas = noClose('olas.js', read(path.join(PUB, 'static', 'js', 'olas.js')));
 const loginCss = noClose('login.css', read(path.join(PUB, 'static', 'css', 'login.css')));
+const panelCss = noClose('panel.css', read(path.join(PUB, 'static', 'css', 'panel.css')));
 let page = read(path.join(DEMO, 'plantilla.html'));
 page = page.replace('<style>__LOGIN_CSS__</style>', () => `<style>${loginCss}</style>`)
+  .replace('<style>__PANEL_CSS__</style>', () => `<style>${panelCss}</style>`)
   .replace('<script>__OLAS__</script>', () => `<script>${olas}</script>`)
   .replace('__M3D__', () => Buffer.from(m3dDoc, 'utf8').toString('base64'));
 // Hash de CADA bloque <script> y <style> en línea de la página (la CSP sólo permite esos)

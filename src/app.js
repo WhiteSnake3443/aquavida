@@ -356,7 +356,8 @@ function createApp() {
     const eventos = db.q('SELECT a.event, a.detail, a.ip, a.created_at, u.email FROM audit a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT 25').all()
       .map((e) => ({ ...e, email: e.email ? maskEmail(e.email) : null }));
     res.json({ dispensers, totals: { usos: totals.n, litros: totals.ml / 1000, ventas_cents: totals.ventas, botellas: bottles(totals.ml) },
-      hoy: { usos: today.n, litros: today.ml / 1000 }, pedidos, usuarios, eventos });
+      hoy: { usos: today.n, litros: today.ml / 1000 }, pedidos, usuarios, eventos,
+      proveedor: disp.proveedor.datos(), avisos: disp.proveedor.recientes(), ahora: Date.now() });
   });
   api.post('/admin/dispensadores/:id/:accion', S.requireAdmin, S.requireCsrf, (req, res) => {
     const action = { reabastecer: 'reabastecer', 'nivel-bajo': 'nivel_bajo' }[req.params.accion];
@@ -387,6 +388,15 @@ function createApp() {
     }
     const com = db.q("SELECT COALESCE(SUM(ml),0) AS ml FROM orders WHERE status='completado'").get().ml + cfg.COMMUNITY_BASE_ML;
     res.json({ ...info, qr, link, comunidad_botellas: Math.round(com / cfg.BOTTLE_ML) });
+  });
+  // Controles de simulación (modelo 3D y simulador): cualquier usuario con sesión, sólo en el modo de demostración.
+  // Usan el mismo comando firmado que el administrador, así el panel de administración ve exactamente lo mismo.
+  api.post('/simulador/dispensadores/:id/:accion', ...auth, limiter(60e3, 30, null, true), (req, res) => {
+    if (!cfg.DEMO_MODE) return bad(res, 'No encontrado', 404);
+    const action = { reabastecer: 'reabastecer', 'nivel-bajo': 'nivel_bajo' }[req.params.accion];
+    if (!action || !disp.adminCommand(String(req.params.id), action)) return bad(res, 'Acción no válida.', 404);
+    S.audit(req, req.user.id, 'simulacion_' + action, String(req.params.id));
+    res.json({ ok: true, dispenser: disp.dispenserInfo(String(req.params.id)) });
   });
 
   api.use((req, res) => bad(res, 'No encontrado', 404));

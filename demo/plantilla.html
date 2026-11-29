@@ -13,6 +13,7 @@
   --bg:#f2f6f7; --surface:#fff; --surface-2:#ecf2f4; --ink:#12262e; --ink-2:#4c636c; --line:#d5dfe2;
   --accent:#0a7c91; --accent-ink:#fff; --accent-soft:#dcf0f4; --ok:#1b7f4e; --ok-soft:#dcf1e5;
   --warn:#8a5300; --warn-soft:#fbedd3; --danger:#b0302c; --danger-soft:#f9e1e0;
+  --accent-2:#1fb3d6; --ease: cubic-bezier(.2, .7, .2, 1);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
   color-scheme: light;
@@ -126,6 +127,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
 .estado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 </style>
 <style>__LOGIN_CSS__</style>
+<style>__PANEL_CSS__</style>
 </head>
 <body>
 <!-- 1) Primero se inicia sesión -->
@@ -325,11 +327,11 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     }
     // ventas: registro de todas las compras (lo ve el administrador)
     const ventas = [750, 750, 500, 500, 250, 250].map((ml, i) => ({ t: now - (5 - i) * 864e5, ml, price: VOLS.find((v) => v.ml === ml).price, who: 'Ana Estudiante' })).reverse();
-    st = { v: 2, users, session: null, lastSeen: 0, comML: 3420000, level: 0.62, ventas };
+    st = { v: 2, users, session: null, lastSeen: 0, comML: 3420000, level: 0.62, ventas, avisos: [] };
     save();
   }
   async function load() {
-    try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 2 && s.users) { st = s; return; } } } catch { /* datos dañados: se vuelven a crear */ }
+    try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s && s.v === 2 && s.users) { st = s; st.avisos = st.avisos || []; return; } } } catch { /* datos dañados: se vuelven a crear */ }
     await seed();
   }
   const me = () => (st.session ? st.users[st.session] : null);
@@ -429,7 +431,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   let poll = null;
   function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
   const TABS_USER = [['inicio', 'Inicio'], ['dispensar', 'Dispensar'], ['recargar', 'Recargar'], ['tarjetas', 'Tarjetas']];
-  const TABS_ADMIN = [['panel', 'Dispensador'], ['ventas', 'Ventas']];
+  const TABS_ADMIN = [['panel', 'Dispensador'], ['proveedor', 'Proveedor'], ['ventas', 'Ventas']];
   function buildTabs() {
     clear($('#tabs'));
     for (const [v, label] of (isAdmin() ? TABS_ADMIN : TABS_USER)) $('#tabs').append(el('button', { type: 'button', 'data-v': v, text: label }));
@@ -443,7 +445,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   function go(v) {
     stopPoll();
     if (!me()) return showLogin();
-    const views = isAdmin() ? { panel: vPanel, ventas: vVentas } : { inicio: vInicio, dispensar: vDispensar, recargar: vRecargar, tarjetas: vTarjetas };
+    const views = isAdmin() ? { panel: vPanel, proveedor: vProveedor, ventas: vVentas } : { inicio: vInicio, dispensar: vDispensar, recargar: vRecargar, tarjetas: vTarjetas };
     if (!views[v]) v = isAdmin() ? 'panel' : 'inicio';
     view = v; clear(screen);
     views[v]();
@@ -457,28 +459,92 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
   setInterval(() => { if (st && st.session && Date.now() - st.lastSeen > 15 * 60e3) logout(); }, 30000);
 
   /* ---------- Vistas del administrador ---------- */
+  // Depósito dibujado como un vaso que se llena, con la línea del umbral de aviso (20 %)
+  function tanque(label) {
+    const agua = el('div', { class: 'agua' }); const marca = el('div', { class: 'umbral' }); marca.style.bottom = '20%';
+    const vaso = el('div', { class: 'vaso', role: 'img' }, agua, marca); const pct = el('b');
+    return { node: el('div', { class: 'tanque' }, vaso, el('div', { class: 'dato' }, pct, el('span', { text: label }))),
+      set(v, umbral) { const f = Math.max(0, Math.min(1, v)); agua.style.height = `${f * 100}%`; pct.textContent = `${Math.round(f * 100)} %`;
+        vaso.classList.toggle('bajo', umbral && f < 0.2 && f >= 0.05); vaso.classList.toggle('vacio', umbral && f < 0.05); vaso.setAttribute('aria-label', `${label}: ${Math.round(f * 100)} %`); } };
+  }
   function vPanel() {
     const kpi = (label) => { const b = el('b'); return [el('div', { class: 'kpi' }, el('span', { text: label }), b), b]; };
-    const [kNivel, bNivel] = kpi('Depósito principal'); const [kSec, bSec] = kpi('Depósito frío');
-    const [kTemp, bTemp] = kpi('Temperatura del agua'); const [kComp, bComp] = kpi('Compresor');
-    const [kHoy, bHoy] = kpi('Vendido hoy'); const [kCom, bCom] = kpi('Botellas evitadas');
-    const aviso = el('div', { class: 'alert warn', hidden: true, text: 'Nivel bajo: reabastece el depósito principal.' });
+    const t1 = tanque('Depósito principal · 25 L'); const t2 = tanque('Depósito frío · 8 L');
+    const [kTemp, bTemp] = kpi('Agua'); const [kComp, bComp] = kpi('Compresor'); const [kHoy, bHoy] = kpi('Vendido hoy');
+    const aviso = el('div');
+    let avKey = '';
     const pintar = () => {
       const hoy = new Date().toDateString();
       const L = st.ventas.filter((v) => new Date(v.t).toDateString() === hoy).reduce((s, v) => s + v.ml, 0) / 1000;
-      bNivel.textContent = `${Math.round(st.level * 100)} %`; bSec.textContent = `${Math.round(dev.sec * 100)} %`;
-      bTemp.textContent = `${F1.format(dev.temp)} °C`; bComp.textContent = dev.comp ? 'Enfriando' : 'En reposo';
-      bHoy.textContent = `${F1.format(L)} L`; bCom.textContent = F0.format(st.comML / 500);
-      aviso.hidden = st.level >= 0.2;
+      t1.set(st.level, true); t2.set(dev.sec, false);
+      bTemp.textContent = `${F1.format(dev.temp)} °C`; bComp.textContent = dev.comp ? 'Enfriando' : 'En reposo'; bHoy.textContent = `${F1.format(L)} L`;
+      const a = avisoActual(); const key = a ? `${a.estado}${a.llega_en_s}` : '';
+      if (key !== avKey) {
+        avKey = key; clear(aviso);
+        if (a) aviso.append(el('div', { class: `alert ${a.estado === 'enviado' ? 'warn' : a.estado === 'confirmado' ? 'info' : 'ok'}` },
+          a.estado === 'enviado' ? 'Nivel bajo: se avisó al proveedor. ' : a.estado === 'confirmado' ? `El proveedor va en camino (llega en ${a.llega_en_s} s). ` : 'El proveedor reabasteció el depósito. ',
+          el('button', { class: 'link', type: 'button', text: 'Ver el aviso', onclick: () => go('proveedor') })));
+      }
     };
     pintar(); poll = setInterval(pintar, 500);
     screen.append(el('div', { class: 'stack' },
-      el('div', {}, el('h2', { text: 'AquaVida AV-01' }), el('p', { class: 'small muted', text: 'Edificio I · en línea' })),
-      el('div', { class: 'estado' }, kNivel, kSec, kTemp, kComp, kHoy, kCom), aviso,
+      el('div', { class: 'row between' }, el('div', {}, el('h2', { text: 'AquaVida AV-01' }), el('p', { class: 'small muted', text: 'Edificio I · en vivo' })), el('span', { class: 'rolchip', text: 'Aviso bajo 20 %' })),
+      aviso,
+      el('div', { class: 'tanques' }, t1.node, t2.node),
+      el('div', { class: 'kpis' }, kTemp, kComp, kHoy),
       el('p', { class: 'small muted', text: 'Termostato: enfría a 8 °C (enciende a 9.5 °C) y nunca deja bajar de 2 °C para que el agua no se congele.' }),
       el('div', { class: 'row' },
-        el('button', { class: 'btn primary', type: 'button', text: 'Reabastecer depósito', onclick: () => { st.level = 1; save(); pintar(); } }),
-        el('button', { class: 'btn', type: 'button', text: 'Simular nivel bajo', onclick: () => { st.level = 0.12; save(); pintar(); } }))));
+        el('button', { class: 'btn primary', type: 'button', text: 'Reabastecer', onclick: () => { simNivel('reabastecer'); pintar(); } }),
+        el('button', { class: 'btn', type: 'button', text: 'Simular nivel bajo', onclick: () => { simNivel('nivel-bajo'); pintar(); } }))));
+  }
+
+  // Cómo se le avisa al proveedor cuando hay poca agua: diagrama, pasos con hora y el mensaje que recibe.
+  function vProveedor() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const ico = (ds) => { const s = document.createElementNS(ns, 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); for (const d of ds) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); } return s; };
+    const ICO = {
+      sensor: ['M4 12a8 8 0 0 1 16 0', 'M7.5 12a4.5 4.5 0 0 1 9 0', 'M12 12v8', 'M9 20h6'],
+      chip: ['M7 7h10v10H7z', 'M10 10h4v4h-4z', 'M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4'],
+      servidor: ['M4 4h16v6H4zM4 14h16v6H4z', 'M8 7h.01M8 17h.01'],
+      camion: ['M2 6h11v10H2z', 'M13 10h4l4 4v2h-8z', 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+    };
+    const nodo = (ic, t, n) => { const v = el('span', { class: 'viaja' }); v.style.setProperty('--n', String(n)); return el('div', { class: 'nodo' }, v, el('div', { class: 'bola' }, ico(ICO[ic])), el('b', { text: t })); };
+    const nodos = [nodo('sensor', 'Sensor', 0), nodo('chip', 'ESP32', 1), nodo('servidor', 'Servidor', 2), nodo('camion', 'Proveedor', 3)];
+    const flujo = el('div', { class: 'flujo', 'aria-hidden': 'true' }, ...nodos);
+    const resumen = el('p', { class: 'small muted' }); const pasos = el('ol', { class: 'pasos-aviso' });
+    const cuenta = el('div', { class: 'cuenta', hidden: true }); const chat = el('div', { class: 'chat', 'aria-live': 'polite' });
+    const hora = (ms) => (ms ? new Date(ms).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
+    let key = '';
+    const pintar = () => {
+      const a = avisoActual(); const est = a ? a.estado : '';
+      cuenta.hidden = est !== 'confirmado'; if (est === 'confirmado') cuenta.textContent = `Llega en ${a.llega_en_s} s`;
+      if (`${a?.id}${est}` === key) return; key = `${a?.id}${est}`;
+      resumen.textContent = a ? `El depósito principal bajó al ${Math.round(a.nivel * 100)} %. Así se le avisó al proveedor:`
+        : 'Todo en orden. Cuando el sensor marque menos del 20 %, el ESP32 lo reporta y el servidor le escribe al proveedor por WhatsApp y correo. Pruébalo con «Simular nivel bajo» (aquí abajo, en «Dispensador» o en el modelo 3D).';
+      nodos.forEach((n) => { n.className = 'nodo'; });
+      if (est === 'enviado') { nodos[0].classList.add('alerta'); nodos[1].classList.add('on'); nodos[2].classList.add('on'); nodos[3].classList.add('alerta'); }
+      else if (est === 'confirmado') { nodos[0].classList.add('alerta'); nodos[1].classList.add('on'); nodos[2].classList.add('on'); nodos[3].classList.add('listo'); }
+      else if (est === 'reabastecido') nodos.forEach((n) => n.classList.add('listo'));
+      flujo.classList.toggle('enviando', est === 'enviado'); flujo.classList.toggle('respuesta', est === 'confirmado');
+      const P = [['Nivel bajo detectado por el sensor', a?.creado, !!a], ['El ESP32 lo reportó al servidor', a?.creado, !!a],
+        ['El servidor escribió al proveedor', a?.creado, !!a], ['El proveedor confirmó y va en camino', a?.confirmado, est === 'confirmado' || est === 'reabastecido'],
+        ['El proveedor rellenó el depósito', a?.reabastecido, est === 'reabastecido']];
+      const actual = est === 'enviado' ? 3 : est === 'confirmado' ? 4 : -1;
+      clear(pasos); P.forEach(([t, ms, hecho], i) => pasos.append(el('li', { class: hecho ? 'hecho' : i === actual ? 'actual' : '' }, el('i'), el('span', { text: t }), el('time', { text: hecho ? hora(ms) : '' }))));
+      clear(chat).append(el('div', { class: 'chat-cab' }, el('div', {}, el('b', { text: PROV.nombre }), `${PROV.telefono} · ${PROV.correo}`)));
+      if (!a) chat.append(el('p', { class: 'small muted', text: 'Aquí aparecerá el mensaje que recibe el proveedor.' }));
+      else {
+        chat.append(el('div', { class: 'burbuja sale' }, a.mensaje, el('small', { text: `AquaVida · ${hora(a.creado)}` })));
+        if (est === 'enviado') chat.append(el('div', { class: 'escribiendo', 'aria-label': 'El proveedor está escribiendo' }, el('i'), el('i'), el('i')));
+        if (a.respuesta) chat.append(el('div', { class: 'burbuja entra-msg' }, a.respuesta, el('small', { text: `${PROV.nombre} · ${hora(a.confirmado)}` })));
+        if (est === 'reabastecido') chat.append(el('div', { class: 'burbuja sale' }, 'Gracias. El sensor ya marca el depósito lleno; aviso cerrado.', el('small', { text: `AquaVida · ${hora(a.reabastecido)}` })));
+      }
+    };
+    pintar(); poll = setInterval(pintar, 500);
+    screen.append(el('div', { class: 'stack' }, el('h2', { text: 'Aviso al proveedor' }), resumen, flujo, pasos, cuenta, chat,
+      el('div', { class: 'row' },
+        el('button', { class: 'btn', type: 'button', text: 'Simular nivel bajo', onclick: () => { simNivel('nivel-bajo'); pintar(); } }),
+        el('button', { class: 'btn', type: 'button', text: 'Reabastecer', onclick: () => { simNivel('reabastecer'); pintar(); } }))));
   }
   function vVentas() {
     const list = el('ul', { class: 'list' });
@@ -636,8 +702,36 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
       code_expires_in: Math.max(0, Math.round((dev.exp - Date.now()) / 1000)), reserved: !!dev.reservedBy,
       progress: dev.job ? { target: dev.job.ml, ml: Math.min(dev.job.ml, Math.floor(dev.job.got)) } : null,
       level_main: st.level, level_sec: dev.sec, temp: dev.temp, compresor: dev.comp, low_alert: st.level < 0.2,
-      comunidad_botellas: Math.round(st.comML / 500),
+      comunidad_botellas: Math.round(st.comML / 500), aviso: avisoActual(),
     };
+  }
+
+  /* ---------- Aviso al proveedor (el mismo flujo que la plataforma) ----------
+     Sensor de nivel < 20 % → ESP32 → servidor → WhatsApp y correo al proveedor → confirma → llega y rellena. */
+  const PROV = { nombre: 'Distribuidora Agua Clara (prueba)', canal: 'WhatsApp y correo', telefono: '+1 809 555 0142', correo: 'pedidos@aguaclara.test', respuestaMs: 6000, llegadaMs: 45000 };
+  function avisoTick() {
+    const now = Date.now(); let a = st.avisos[0];
+    if (st.level < 0.2 && (!a || a.estado === 'reabastecido')) {
+      const L = Math.round(st.level * 250) / 10, faltan = Math.round((1 - st.level) * 25);
+      a = { id: now, estado: 'enviado', nivel: st.level, creado: now,
+        mensaje: `AquaVida · Nivel bajo\nDispensador AV-01 (Edificio I)\nDepósito principal: ${Math.round(st.level * 100)} % (${F1.format(L)} L de 25 L)\nSe necesitan unos ${faltan} L de agua potable. Responda para confirmar la visita.` };
+      st.avisos.unshift(a); if (st.avisos.length > 8) st.avisos.length = 8; save();
+    }
+    if (!a) return;
+    if (a.estado === 'enviado' && now - a.creado >= PROV.respuestaMs) {
+      a.estado = 'confirmado'; a.confirmado = now; a.llega = now + PROV.llegadaMs;
+      a.respuesta = 'Recibido. Vamos en camino al dispensador AV-01; llegamos en unos 30 minutos.'; save();
+    } else if (a.estado === 'confirmado' && now >= a.llega) { st.level = 1; a.estado = 'reabastecido'; a.reabastecido = now; save(); }
+    if (a.estado !== 'reabastecido' && st.level >= 0.9) { a.estado = 'reabastecido'; a.reabastecido = now; save(); }
+  }
+  function avisoActual() {
+    const a = st.avisos[0];
+    if (!a || (a.estado === 'reabastecido' && Date.now() - a.reabastecido > 20000)) return null;
+    return { ...a, llega_en_s: a.estado === 'confirmado' ? Math.max(0, Math.round((a.llega - Date.now()) / 1000)) : null };
+  }
+  function simNivel(accion) {
+    if (accion === 'nivel-bajo') st.level = 0.14; else if (accion === 'reabastecer') st.level = 1; else throw httpErr(404, 'Acción no válida.');
+    save(); avisoTick();
   }
   function handleRpc(method, url, body) {
     if (method === 'GET' && url === '/api/me') {
@@ -648,6 +742,9 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
     if (method === 'GET' && url === '/api/simulador/dispensadores/AV-01') return screenInfo();
     if (method === 'POST' && url === '/api/dispensar/vincular') { reserve(body && body.code); return { dispenser: { id: 'AV-01' } }; }
     if (method === 'POST' && url === '/api/pedidos') { const v = buy(Number(body && body.ml)); return { order: { ml: v.ml, price_cents: v.price, status: 'dispensando' } }; }
+    // «Nivel bajo» / «Reabastecer» desde el modelo 3D: cambian el mismo dispensador que ve el administrador
+    const sim = /^\/api\/simulador\/dispensadores\/AV-01\/(nivel-bajo|reabastecer)$/.exec(url);
+    if (method === 'POST' && sim) { if (!st.session) throw httpErr(401, 'Inicia sesión.'); simNivel(sim[1]); return { ok: true, dispenser: screenInfo() }; }
     throw httpErr(404, 'No encontrado');
   }
   window.addEventListener('message', (e) => {
@@ -847,6 +944,7 @@ input.code { font-family: var(--mono); font-size: 24px; letter-spacing: .3em; te
       if (ml > 0 && v2 + ml > 0) dev.temp = (v2 * dev.temp + ml * COOL.ambiente) / (v2 + ml);
       dev.sec += ml / 8000; st.level -= ml / 25000;
     }
+    avisoTick(); // aviso al proveedor cuando el depósito principal baja del 20 %
     if (!dev.job && !dev.reservedBy && Date.now() > dev.exp) newCode();
     if (dev.reservedBy && Date.now() > dev.exp) newCode();
   }

@@ -166,6 +166,17 @@ const csFrom = (url) => new URL(url).searchParams.get('cs');
   ok(dev.receive(good).reason === 'autorizacion_repetida', 'Repetir la misma autorización → rechazada');
   ok(verify(secret, good) !== null, 'Verificación de firma correcta');
 
+  console.log('\nNivel bajo y aviso al proveedor (simulación conectada)');
+  ok((await new Client().req('POST', '/api/simulador/dispensadores/AV-02/nivel-bajo', {})).status === 401, 'Sin sesión no se puede cambiar el nivel');
+  const bajo = await a.req('POST', '/api/simulador/dispensadores/AV-02/nivel-bajo', {});
+  ok(bajo.status === 200 && bajo.data.dispenser.level_main < 0.2 && bajo.data.dispenser.aviso?.estado === 'enviado', 'Nivel bajo simulado (modelo 3D) → aviso enviado al proveedor', JSON.stringify(bajo.data?.dispenser?.aviso));
+  const adm = new Client(); await adm.login('admin@aquavida.test', acct('admin@aquavida.test').password);
+  const res = (await adm.req('GET', '/api/admin/resumen')).data;
+  const av2 = res?.dispensers?.find((d) => d.id === 'AV-02');
+  ok(av2 && av2.level_main < 0.2 && av2.aviso?.estado === 'enviado' && /AV-02/.test(av2.aviso.mensaje), 'El panel de administración ve el mismo nivel y el aviso');
+  const lleno = await a.req('POST', '/api/simulador/dispensadores/AV-02/reabastecer', {});
+  ok(lleno.data?.dispenser?.aviso?.estado === 'reabastecido', 'Reabastecer cierra el aviso al proveedor');
+
   console.log('\nCuentas nuevas y bloqueo');
   const n = new Client();
   const email = `prueba.${Date.now()}@aquavida.test`;

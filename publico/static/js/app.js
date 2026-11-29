@@ -1,4 +1,4 @@
-import { api, setCsrf, el, clear, money, money0, n0, n1, dateTime, bottlesText, toast, alertBox, setBusy, newIdem, dropIcon } from './lib.js';
+import { api, setCsrf, el, clear, money, money0, n0, n1, dateTime, bottlesText, toast, alertBox, setBusy, newIdem, dropIcon, icon, countFromZero } from './lib.js';
 
 const main = document.getElementById('main');
 let me = null;
@@ -28,7 +28,7 @@ function setBalance(cents) {
   document.getElementById('balance').textContent = money(cents);
 }
 const kpi = (label, value) => el('div', { class: 'kpi' }, el('span', { text: label }), el('b', { text: value }));
-const card = (...kids) => el('section', { class: 'card stack' }, ...kids);
+const card = (...kids) => el('section', { class: 'card stack entra' }, ...kids); // entra: aparece suavemente (panel.css)
 
 async function boot() {
   try { me = await api('/api/me'); } catch { return; }
@@ -60,23 +60,35 @@ async function inicio() {
   const movs = el('ul', { class: 'list' });
   if (!r.movimientos.length) movs.append(el('li', { class: 'muted', text: 'Todavía no hay movimientos.' }));
   for (const m of r.movimientos) {
+    const entra = m.amount_cents > 0;
     movs.append(el('li', {},
-      el('div', {}, el('b', { text: KIND[m.kind] || m.kind }), el('div', { class: 'small muted', text: `${m.description || ''} · ${dateTime(m.created_at)}` })),
-      el('span', { class: `amount ${m.amount_cents > 0 ? 'pos' : ''}`, text: `${m.amount_cents > 0 ? '+' : '−'}${money(Math.abs(m.amount_cents))}` })));
+      el('div', { class: 'mov' }, el('span', { class: `mov-ic ${entra ? 'in' : ''}` }, icon(entra ? 'entra' : 'gota', 18)),
+        el('div', {}, el('b', { text: KIND[m.kind] || m.kind }), el('div', { class: 'small muted', text: `${m.description || ''} · ${dateTime(m.created_at)}` }))),
+      el('span', { class: `amount ${entra ? 'pos' : ''}`, text: `${entra ? '+' : '−'}${money(Math.abs(m.amount_cents))}` })));
   }
+  // Tarjeta de saldo con las mismas olas del inicio de sesión (olas.js) y números que cuentan al entrar
+  const saldo = el('span', { class: 'big-balance', text: money(0) });
+  const kpi2 = (ic, label, value, fmt, eco) => { const b = el('b', { text: fmt(0) }); countFromZero(b, value, fmt);
+    return el('div', { class: 'kpi2' }, el('span', { class: `ic ${eco ? 'eco' : ''}` }, icon(ic)), el('div', {}, el('span', { text: label }), b)); };
+  const anim = (node, i) => { node.classList.add('entra'); node.style.setProperty('--i', String(i)); return node; };
   main.append(
-    card(
+    anim(el('section', { class: 'card stack saldo-hero' }, el('canvas', { class: 'olas-hero', 'data-olas': '', 'aria-hidden': 'true' }),
+      el('p', { class: 'hola', text: `Hola, ${me.name}` }),
       el('p', { class: 'section-title', text: 'Saldo disponible' }),
-      el('div', { class: 'row between' },
-        el('span', { class: 'big-balance', text: money(r.balance_cents) }),
-        el('div', { class: 'row' }, el('a', { class: 'btn primary', href: '#dispensar', text: 'Dispensar agua' }), el('a', { class: 'btn', href: '#recargar', text: 'Recargar saldo' }))),
-      el('div', { class: 'grid3' }, kpi('Botellas evitadas', n1(r.bottles)), kpi('Agua servida', `${n1(r.ml_total / 1000)} L`), kpi('Plástico evitado', `${n0(r.plastic_g)} g`))),
-    card(el('h2', { text: 'Movimientos recientes' }), movs),
-    el('section', { class: 'card row' }, dropIcon(),
+      el('div', { class: 'row between' }, saldo,
+        el('div', { class: 'row' }, el('a', { class: 'btn primary', href: '#dispensar', text: 'Dispensar agua' }), el('a', { class: 'btn', href: '#recargar', text: 'Recargar saldo' })))), 0),
+    anim(el('div', { class: 'kpis' },
+      kpi2('hoja', 'Botellas evitadas', r.bottles, (x) => n1(x), true),
+      kpi2('gota', 'Agua servida', r.ml_total / 1000, (x) => `${n1(x)} L`),
+      kpi2('botella', 'Plástico evitado', r.plastic_g, (x) => `${n0(Math.round(x))} g`, true)), 1),
+    anim(card(el('h2', { text: 'Movimientos recientes' }), movs), 2),
+    anim(el('section', { class: 'card row' }, dropIcon(),
       el('div', { class: 'stack' },
         el('b', { text: `Comunidad UCE: ${n0(r.comunidad.botellas)} botellas evitadas` }),
-        el('p', { class: 'small muted', text: `${n0(r.comunidad.litros)} L servidos con AquaVida. Cada recarga de 500 mL es una botella plástica menos en nuestros mares e imbornales.` }))),
+        el('p', { class: 'small muted', text: `${n0(r.comunidad.litros)} L servidos con AquaVida. Cada recarga de 500 mL es una botella plástica menos en nuestros mares e imbornales.` }))), 3),
   );
+  countFromZero(saldo, r.balance_cents, (x) => money(Math.round(x)));
+  window.dispatchEvent(new Event('av-olas')); // arranca las olas de la tarjeta recién creada
 }
 
 /* ---------------- Dispensar ---------------- */

@@ -118,3 +118,49 @@ export function dropIcon(cls = 'drop') {
   return svg;
 }
 export function newIdem() { return crypto.randomUUID(); }
+
+// Íconos SVG de trazo (sin emojis). Cada uno es una lista de trazos en una grilla de 24×24.
+const ICONOS = {
+  gota: ['M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z'],
+  botella: ['M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3V2z', 'M8 12h8'],
+  hoja: ['M5 19c0-8 6-14 15-14 0 9-6 15-14 15', 'M5 19c3-4 6-7 10-9'],
+  dinero: ['M3 7h18v10H3z', 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', 'M6 10v4M18 10v4'],
+  usuarios: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M2 21c0-4 3-6 7-6s7 2 7 6', 'M17 3.5a4 4 0 0 1 0 7', 'M19 15c2 .6 3 2.6 3 6'],
+  vaso: ['M5 4h14l-2 16H7L5 4z', 'M6 9h12'],
+  termometro: ['M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z', 'M12 9v7'],
+  nieve: ['M12 2v20M4.9 6l14.2 12M4.9 18L19.1 6', 'M9 4l3 2 3-2M9 20l3-2 3 2'],
+  sensor: ['M4 12a8 8 0 0 1 16 0', 'M7.5 12a4.5 4.5 0 0 1 9 0', 'M12 12v8', 'M9 20h6'],
+  chip: ['M7 7h10v10H7z', 'M10 10h4v4h-4z', 'M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4'],
+  servidor: ['M4 4h16v6H4zM4 14h16v6H4z', 'M8 7h.01M8 17h.01'],
+  camion: ['M2 6h11v10H2z', 'M13 10h4l4 4v2h-8z', 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+  mensaje: ['M4 5h16v11H8l-4 4V5z', 'M8 9h8M8 12h5'],
+  entra: ['M12 4v12', 'M7 11l5 5 5-5', 'M5 20h14'],
+  sale: ['M12 20V8', 'M7 13l5-5 5 5', 'M5 4h14'],
+  campana: ['M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2z', 'M10 20a2 2 0 0 0 4 0'],
+  check: ['M5 12l4 4 10-10'],
+};
+export function icon(name, size = 20) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  for (const d of ICONOS[name] || []) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); svg.append(p); }
+  return svg;
+}
+
+// Cuenta animada hasta un número (se salta con "reducir movimiento").
+const rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+export function countTo(node, value, format) {
+  const from = Number(node.dataset.v ?? NaN);
+  node.dataset.v = String(value);
+  if (!Number.isFinite(from) || rmQuery.matches || from === value) { node.textContent = format(value); return; }
+  const t0 = performance.now(), dur = 700;
+  const step = (now) => {
+    if (node.dataset.v !== String(value)) return; // llegó otro valor
+    const k = Math.min(1, (now - t0) / dur); const e = 1 - (1 - k) ** 3;
+    node.textContent = format(from + (value - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// Primera vez: cuenta desde 0
+export function countFromZero(node, value, format) { node.dataset.v = '0'; node.textContent = format(0); countTo(node, value, format); }

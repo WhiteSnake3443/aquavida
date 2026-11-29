@@ -184,6 +184,9 @@ const CONFIG = {
     { id: 'servidor', corto: 'Servidor (API)', nombre: 'Servidor AquaVida (API + base de datos)', cat: 'Interfaz y usuario', costo: 0, estado: 'Software',
       que: 'Valida la sesión y el saldo, autoriza la dispensación y guarda los registros que envía el ESP32: usos, litros, nivel, temperatura y botellas evitadas.',
       specs: ['API con autenticación de usuarios', 'Base de datos de transacciones y lecturas', 'Contador comunitario en tiempo real'] },
+    { id: 'proveedor', corto: 'Proveedor de agua', nombre: 'Proveedor de agua (aviso automático)', cat: 'Interfaz y usuario', costo: 0, estado: 'Servicio externo',
+      que: 'Cuando el sensor de nivel marca menos del 20 % en el depósito principal, el ESP32 lo reporta al servidor y el servidor le envía al proveedor un aviso por WhatsApp y correo con el dispensador, el edificio y los litros que faltan. El proveedor confirma, llega y rellena el depósito; el aviso se cierra solo cuando el sensor vuelve a marcar lleno.',
+      specs: ['Aviso automático al bajar del 20 % (umbral configurable)', 'Mensaje con dispensador, ubicación, nivel y litros faltantes', 'Estados: enviado → confirmado → reabastecido', 'Lo ve el administrador en su panel'] },
     { id: 'compresor', corto: 'Compresor', nombre: 'Compresor hermético (1/6 HP)', cat: 'Refrigeración', costo: 4500, estado: 'Estimado',
       que: 'Comprime el vapor refrigerante de baja presión proveniente del evaporador y lo impulsa como gas caliente de alta presión hacia el condensador. El ESP32 lo enciende mediante el relé SSR según la temperatura medida en el depósito secundario.',
       specs: ['Compresor hermético 110 V AC, 1/6 HP (≈ 120 W)', 'Refrigerante R134a / R600a con protector térmico PTC', 'Montado sobre silentblocks antivibración en la base derecha'],
@@ -681,6 +684,40 @@ const CLOUD = new THREE.Vector3(1.2, 14.6, 0.2);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cl.tex, transparent: true, toneMapped: false }));
   sp.position.copy(CLOUD); sp.scale.set(3.2, 1.7, 1); g.add(sp);
   parts.servidor.anchorFixed = CLOUD.clone().add(new THREE.Vector3(0, 1.0, 0));
+}
+
+/* ===== Proveedor de agua (recibe el aviso de nivel bajo) ===== */
+const SUPPLIER = new THREE.Vector3(5.0, 13.9, 0.2);
+// estado: '' (sin aviso) · 'enviado' · 'confirmado' · 'reabastecido'
+const SUP = { estado: '', llega: 0, paint: null };
+{
+  const g = makePart('proveedor');
+  const cv = canvasTex(300, 190);
+  SUP.paint = () => {
+    const c = cv.ctx; c.clearRect(0, 0, 300, 190);
+    const col = { enviado: '#f2a516', confirmado: '#22a565', reabastecido: '#0a8ea5' }[SUP.estado] || '#9fb3bb';
+    // tarjeta
+    c.fillStyle = '#ffffff'; c.strokeStyle = col; c.lineWidth = 6;
+    c.beginPath(); c.roundRect(6, 6, 288, 178, 22); c.fill(); c.stroke();
+    // camión
+    c.save(); c.translate(26, 34); c.fillStyle = col;
+    c.beginPath(); c.roundRect(0, 6, 64, 38, 6); c.fill();
+    c.beginPath(); c.moveTo(66, 16); c.lineTo(88, 16); c.lineTo(100, 32); c.lineTo(100, 44); c.lineTo(66, 44); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.fillRect(74, 21, 14, 10);
+    c.fillStyle = '#0c3346'; for (const x of [16, 82]) { c.beginPath(); c.arc(x, 48, 9, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(32, 14); c.bezierCurveTo(26, 22, 24, 26, 24, 30); c.arc(32, 30, 8, Math.PI, 0, true); c.bezierCurveTo(40, 26, 38, 22, 32, 14); c.fill();
+    c.restore();
+    c.textAlign = 'left'; c.fillStyle = '#0c3346'; c.font = '800 25px "Baloo 2", system-ui'; c.fillText('Proveedor', 140, 56);
+    c.font = '600 15px "Baloo 2", system-ui'; c.fillStyle = '#4d7180'; c.fillText('WhatsApp + correo', 140, 78);
+    const txt = { enviado: 'Aviso recibido', confirmado: SUP.llega ? `En camino · ${SUP.llega} s` : 'En camino', reabastecido: 'Depósito lleno' }[SUP.estado] || 'Sin avisos';
+    c.fillStyle = col; c.beginPath(); c.roundRect(24, 116, 252, 46, 23); c.fill();
+    c.fillStyle = '#ffffff'; c.font = '800 21px "Baloo 2", system-ui'; c.textAlign = 'center'; c.fillText(txt, 150, 146);
+    cv.tex.needsUpdate = true;
+  };
+  SUP.paint(); repaintStatic.push(SUP.paint);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cv.tex, transparent: true, toneMapped: false }));
+  sp.position.copy(SUPPLIER); sp.scale.set(2.6, 1.65, 1); g.add(sp);
+  parts.proveedor.anchorFixed = SUPPLIER.clone().add(new THREE.Vector3(0, 1.0, 0));
 }
 
 /* ===== Sistema de enfriamiento (acoplado al depósito secundario) ===== */
@@ -1430,12 +1467,51 @@ function physics(dt) {
   if (sensorTimers.us > 2) { sensorTimers.us = 0; usRing(); sensorPulse.us = 1; }
   if (sensorTimers.fl > 2.5) { sensorTimers.fl = 0; sensorPulse.fl = 1; }
   if (sensorTimers.tp > 3) { sensorTimers.tp = 0; sensorPulse.tp = 1; }
-  // alerta de nivel bajo
-  if (S.tank1 < H.umbralNivelBajo && !S.alertSent) {
-    S.alertSent = true; sendPacket(ESP, CLOUD, 0xf2a516, 1.0);
-    addLog({ alert: true, text: `Alerta: nivel bajo en depósito principal (${f0(S.tank1 * 100)} %)` });
-  }
+  // Alerta de nivel bajo → aviso al proveedor. Con plataforma (o demo) conectada, el aviso lo maneja el servidor
+  // y aquí sólo se refleja (verAviso); sin conexión se simula localmente con los mismos pasos.
+  if (!S.platform && !S.live) avisoLocal();
+}
+let LOCAL_AV = null;
+function avisoLocal() {
+  if (S.tank1 < H.umbralNivelBajo && !S.alertSent) { S.alertSent = true; LOCAL_AV = { id: 'local' + simT, estado: 'enviado', nivel: S.tank1, t0: simT }; }
   if (S.tank1 >= H.umbralNivelBajo + 0.02 && S.alertSent) S.alertSent = false;
+  const a = LOCAL_AV;
+  if (a) {
+    if (a.estado === 'enviado' && simT - a.t0 > 6) { a.estado = 'confirmado'; a.eta = simT + 45; }
+    if (a.estado === 'confirmado') { a.llega_en_s = Math.max(0, Math.round(a.eta - simT)); if (simT >= a.eta) { S.refilling = true; a.estado = 'reabastecido'; a.t1 = simT; } }
+    if (a.estado !== 'reabastecido' && S.tank1 >= 0.9) { a.estado = 'reabastecido'; a.t1 = simT; }
+    if (a.estado === 'reabastecido' && simT - a.t1 > 20) LOCAL_AV = null;
+  }
+  verAviso(LOCAL_AV);
+}
+// Refleja en el modelo el aviso al proveedor: paquete ESP32 → servidor → proveedor, y la respuesta del proveedor.
+function verAviso(a) {
+  const est = a ? a.estado : '';
+  if (a && a.id !== SUP.id) { SUP.id = a.id; SUP.estado = ''; } // aviso nuevo
+  if (est !== SUP.estado) {
+    const pctTxt = a ? `${f0(a.nivel * 100)} %` : '';
+    if (est === 'enviado') {
+      sendPacket(ESP, CLOUD, 0xf2a516, 1.0);
+      setTimeout(() => sendPacket(CLOUD, SUPPLIER, 0xf2a516, 1.1), 1000);
+      addLog({ alert: true, text: `Nivel bajo (${pctTxt}): el ESP32 avisó al servidor y el servidor escribió al proveedor por WhatsApp y correo` });
+      avisoCaption('Aviso enviado al proveedor', `El sensor marcó ${pctTxt} en el depósito principal. El ESP32 lo reportó al servidor y el servidor le escribió al proveedor (WhatsApp y correo). El administrador lo ve en su panel.`);
+    } else if (est === 'confirmado') {
+      sendPacket(SUPPLIER, CLOUD, 0x4cc68c, 1.1);
+      addLog({ alert: true, text: 'El proveedor confirmó el aviso: va en camino a reabastecer' });
+      avisoCaption('El proveedor confirmó', 'Respondió que va en camino. El panel de administración muestra la hora estimada de llegada.');
+    } else if (est === 'reabastecido') {
+      addLog({ alert: true, text: 'Depósito principal reabastecido: el aviso al proveedor se cerró' });
+      avisoCaption('Depósito reabastecido', 'El sensor volvió a marcar lleno y el aviso al proveedor se cerró solo.');
+    }
+    SUP.estado = est;
+  }
+  const llega = a && a.llega_en_s != null ? a.llega_en_s : 0;
+  if (SUP.llega !== llega || SUP.painted !== est) { SUP.llega = llega; SUP.painted = est; SUP.paint(); }
+}
+function avisoCaption(title, text) {
+  if (S.running || S.manual || (S.live && LIVE.phase === 'dispensing')) return; // no interrumpe una explicación ni una venta
+  $('#capStep').textContent = 'Aviso al proveedor'; $('#capTitle').textContent = title; $('#capText').textContent = text;
+  camTo(title.startsWith('Depósito') ? 'general' : 'aviso'); // la cámara muestra el ESP32, el servidor y el proveedor
 }
 function physicsDemo(dt) {
   if (S.active.bomba1) {
@@ -1678,6 +1754,7 @@ const CAMS = {
   dispense: { p: [3.8, 4.6, 8.6], t: [-0.8, 2.7, 0.4] },
   flow: { p: [2.8, 4.8, 6.2], t: [-1.0, 3.3, 0.6] },
   cooling: { p: [8.8, 5.2, 7.6], t: [0.8, 3.2, 0.1] },
+  aviso: { p: [10.5, 15.5, 18.5], t: [3.0, 11.6, 0.4] }, // ESP32 → servidor → proveedor
 };
 let camGoal = null;
 function camTo(name) { if (!UI.guide) return; const c = CAMS[name]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) }; }
@@ -1985,8 +2062,27 @@ $('#btnAuto').addEventListener('click', e => {
   if (S.auto) autoLoop();
 });
 $('#btnStop').addEventListener('click', () => { stopAll(); });
-$('#btnLow').addEventListener('click', () => { S.refilling = false; S.tank1 = 0.14; });
-$('#btnFill').addEventListener('click', () => { S.refilling = true; if (S.screen === 'oos') S.screen = 'idle'; addLog({ alert: true, text: 'Reabastecimiento del depósito principal' }); });
+// «Nivel bajo» y «Reabastecer» actúan sobre el dispensador de la plataforma (o de la demo), así el panel de
+// administración y el aviso al proveedor ven lo mismo. Sin conexión, se simula sólo en el modelo.
+async function simNivel(accion) {
+  if (S.platform || S.live) {
+    try {
+      if (!LIVE.csrf && !BRIDGE) await liveSession();
+      const r = await livePost(`/api/simulador/dispensadores/${encodeURIComponent(LIVE.id)}/${accion}`, {});
+      if (r.dispenser) { S.tank1 = r.dispenser.level_main; verAviso(r.dispenser.aviso || null); }
+      if (accion === 'reabastecer') { addLog({ alert: true, text: `Reabastecimiento del depósito principal (${LIVE.id})` }); if (S.screen === 'oos') S.screen = 'idle'; }
+      return;
+    } catch (e) {
+      avisoCaption('No se pudo cambiar el nivel en la plataforma', e.status === 401 || e.status === 403
+        ? 'Inicia sesión para que la simulación se refleje en el panel de administración.' : (e.message || 'Intenta de nuevo.'));
+      return;
+    }
+  }
+  if (accion === 'nivel-bajo') { S.refilling = false; S.tank1 = 0.14; }
+  else { S.refilling = true; if (S.screen === 'oos') S.screen = 'idle'; addLog({ alert: true, text: 'Reabastecimiento del depósito principal' }); }
+}
+$('#btnLow').addEventListener('click', () => simNivel('nivel-bajo'));
+$('#btnFill').addEventListener('click', () => simNivel('reabastecer'));
 // Simula que llega agua nueva a temperatura ambiente al depósito frío: el termostato enciende el compresor y la enfría a 8 °C.
 $('#btnWarm').addEventListener('click', () => { S.temp = Math.max(S.temp, RF.tempAmbiente - 2); });
 $('#spd').addEventListener('click', e => {
@@ -2343,6 +2439,7 @@ async function liveTick() {
   const now = performance.now();
   CONFIG.proyecto.dispensador = `${d.id} · ${d.location}`;
   S.tank1 = d.level_main; S.temp = d.temp;
+  verAviso(d.aviso || null);
   // El termostato lo ejecuta el dispensador (plataforma o demo); aquí sólo se refleja su estado.
   const compOn = !!d.compresor && UI.cold;
   if (compOn !== S.active.compresor) { S.active.compresor = compOn; pulseCtrl(); }
@@ -2455,6 +2552,24 @@ async function setMode(mode) {
   renderLiveStatus(); refreshButtons();
 }
 $('#modeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
+// También en «Demostración» el nivel del depósito principal y el aviso al proveedor vienen de la plataforma
+// (o de la demo), para que el modelo y el panel de administración siempre muestren lo mismo.
+S.platform = false;
+let syncFails = 0, syncSkipUntil = 0;
+async function syncDemo() {
+  if (S.live || Date.now() < syncSkipUntil) return;
+  try {
+    const d = await liveFetch(`/api/simulador/dispensadores/${encodeURIComponent(LIVE.id)}`);
+    syncFails = 0;
+    if (S.live) return;
+    S.platform = true; S.tank1 = d.level_main;
+    verAviso(d.aviso || null);
+  } catch {
+    S.platform = false;
+    if (++syncFails >= 3) syncSkipUntil = Date.now() + 15000; // sin plataforma (modelo suelto): se reintenta despacio
+  }
+}
+setInterval(syncDemo, 1000); syncDemo();
 window.addEventListener('focus', () => { if (S.live) liveSession(); });
 setInterval(() => { if (S.live) { renderLiveStatus(); if (!LIVE.me) liveSession(); } }, 8000);
 {

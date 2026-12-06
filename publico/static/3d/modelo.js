@@ -3159,6 +3159,12 @@ function usoBotones() {
   for (const el of [$('#usoInicio'), $('#usoDur'), $('#usoEsc')]) el.disabled = USO.activo && !USO.sim?.terminado;
 }
 $('#usoPlay').addEventListener('click', usoIniciar);
+// Botón verde bajo el 3D: abre la pestaña de la simulación y la inicia (o la pausa / sigue)
+$('#btnUsoAbrir').addEventListener('click', () => {
+  openTab('uso');
+  const tab = $('#tab-uso'); if (tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest' });
+  if (!USO.activo || USO.sim?.terminado) usoIniciar();
+});
 $('#usoReset').addEventListener('click', () => { usoLimpiar(); usoBotones(); usoPanel(true); $('#usoResumen').hidden = true; idleCaption(); });
 $('#usoAdel').addEventListener('click', () => { if (USO.sim) USO.sim.adelantarProveedor(); });
 $('#usoDur').addEventListener('input', (e) => { $('#usoDurTxt').textContent = `${e.target.value} h`; });

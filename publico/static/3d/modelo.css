@@ -229,7 +229,10 @@ body.is-live .demo-only { display: none; }
 body.is-bridge .chiplink { display: none; }
 
 /* ===== Simulación de uso (pestaña «Simulación de uso» y contadores sobre el 3D) ===== */
+.tabs{flex-wrap:wrap;overflow-x:visible}   /* todas las pestañas a la vista (antes «Simulación de uso» quedaba escondida a la derecha) */
 .tabs .tab-uso{color:var(--accent);font-weight:700}
+.btn-uso{background:var(--eco);border-color:var(--eco);color:#fff;font-weight:700}
+.btn-uso:hover{filter:brightness(1.08)}
 .usoform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0 6px}
 .usoform label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
 .usoform label.tg{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;font-weight:500}

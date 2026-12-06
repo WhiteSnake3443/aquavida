@@ -3152,15 +3152,33 @@ function usoLimpiar() {
   VIS.rate = 1; verAviso(null);
   $('#usoHud').hidden = true;
 }
+// Detener: termina la simulación ahora (con resumen) y deja el modelo como antes; los estudiantes se van.
+function usoDetener() {
+  const sim = USO.sim; if (!sim || !USO.activo) return;
+  if (!sim.terminado) { sim.evento('Simulación detenida', 'info'); sim.terminar(); }
+  for (const av of USO.pool) usoLiberar(av);
+  Object.keys(S.active).forEach((k) => (S.active[k] = false));
+  S.maint = null; S.llenando = false; S.bottleIn = false; S.tank1 = H.nivelInicialPrincipal; S.tank2 = H.nivelInicialSecundario; S.screen = 'idle';
+  USO.activo = false; USO.corriendo = false; VIS.rate = 1; verAviso(null);
+  $('#usoHud').hidden = true; idleCaption(); usoBotones(); usoPanel(true);
+}
 function usoBotones() {
   const b = $('#usoPlay');
   b.textContent = !USO.activo || USO.sim?.terminado ? 'Iniciar simulación' : USO.corriendo ? 'Pausar' : 'Seguir';
   $('#usoAdel').disabled = !USO.activo || !USO.sim || USO.sim.terminado;
+  const activa = USO.activo && USO.sim && !USO.sim.terminado;
+  $('#usoStop').disabled = !USO.activo;
+  const g = $('#btnUsoAbrir');                       // botón verde bajo el 3D: iniciar o detener
+  g.textContent = activa ? 'Detener simulación' : 'Simulación con personas (6 h)';
+  g.classList.toggle('btn-uso', !activa); g.classList.toggle('btn-stop', !!activa);
   for (const el of [$('#usoInicio'), $('#usoDur'), $('#usoEsc')]) el.disabled = USO.activo && !USO.sim?.terminado;
 }
 $('#usoPlay').addEventListener('click', usoIniciar);
+$('#usoStop').addEventListener('click', usoDetener);
+$('#hStop').addEventListener('click', usoDetener);
 // Botón verde bajo el 3D: abre la pestaña de la simulación y la inicia (o la pausa / sigue)
 $('#btnUsoAbrir').addEventListener('click', () => {
+  if (USO.activo && USO.sim && !USO.sim.terminado) { usoDetener(); return; }
   openTab('uso');
   const tab = $('#tab-uso'); if (tab.scrollIntoView) tab.scrollIntoView({ block: 'nearest' });
   if (!USO.activo || USO.sim?.terminado) usoIniciar();

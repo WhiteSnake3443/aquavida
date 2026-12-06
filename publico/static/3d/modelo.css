@@ -269,3 +269,9 @@ body.is-bridge .chiplink { display: none; }
 .h-estado{font-size:12px;font-weight:600;color:var(--warn)} .h-estado:empty{display:none}
 @media (max-width:720px){.usoform{grid-template-columns:1fr}.usohud{top:auto;bottom:10px}}
 @media (prefers-reduced-motion:reduce){.usobar i,.h-bar i{transition:none}}
+
+/* Botón para detener la simulación de uso (en la pestaña, bajo el 3D y en el recuadro de contadores) */
+.btn-stop{background:#c23b3b;border-color:#c23b3b;color:#fff;font-weight:700}
+.btn-stop:hover{filter:brightness(1.1)}
+.btn-stop:disabled{background:var(--surface-2);border-color:var(--line);color:var(--ink-2)}
+.h-stop{margin-top:2px;min-height:32px;pointer-events:auto}

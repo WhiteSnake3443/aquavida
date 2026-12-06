@@ -50,6 +50,7 @@
           <div class="h-big"><b id="hBot">0</b><span>botellas plásticas evitadas</span></div>
           <div class="h-row"><span>Atendidos <b id="hAt">0</b></span><span>En fila <b id="hCola">0</b></span><span>Depósito <b id="hDep">100 %</b></span></div>
           <div class="h-estado" id="hEstado"></div>
+          <button type="button" class="btn btn-stop h-stop" id="hStop">Detener simulación</button>
         </div>
         <div id="caption"><div aria-live="polite"><span class="eyebrow" id="capStep">En reposo</span><h3 id="capTitle">Pantalla de educación ambiental</h3><p id="capText"></p></div>
           <div class="presenter" id="presenter" hidden>
@@ -138,6 +139,7 @@
           <label class="tg"><input type="checkbox" id="usoRapido"> Rellenado rápido (el proveedor llega en 5 min y la visita se anima más rápido)</label>
           <div class="usobtns">
             <button type="button" class="btn primary" id="usoPlay">Iniciar simulación</button>
+            <button type="button" class="btn btn-stop" id="usoStop" title="Termina la simulación ahora, muestra el resumen y deja el modelo como antes">Detener simulación</button>
             <button type="button" class="btn" id="usoReset">Reiniciar</button>
             <button type="button" class="btn" id="usoAdel" title="El proveedor llega ya, sin esperar">Adelantar proveedor</button>
           </div>

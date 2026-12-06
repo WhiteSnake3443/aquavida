@@ -203,7 +203,8 @@ export class SimulacionUso {
   terminar() {
     if (this.terminado) return; this.terminado = true;
     if (this.bloque.atendidos || this.bloque.seFueron) this.serie.push({ t: this.t, hora: horaTexto(this.reloj()), ...this.bloque, nivel: this.main });
-    this.evento(`Fin de la simulación: ${this.st.atendidos} personas atendidas y ${this.botellas.toFixed(0)} botellas evitadas`, 'ok');
+    const n = this.st.atendidos, b = Math.round(this.botellas);
+    this.evento(`Fin de la simulación: ${n} persona${n === 1 ? '' : 's'} atendida${n === 1 ? '' : 's'} y ${b} botella${b === 1 ? '' : 's'} evitada${b === 1 ? '' : 's'}`, 'ok');
     this.emitir('fin', this.resumen());
   }
 

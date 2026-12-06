@@ -83,6 +83,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,.lbl:focus-visible
 #caption h3{margin:2px 0 3px;font-family:var(--f-display);font-size:17px;font-weight:700;text-wrap:balance}
 #caption p{margin:0;color:var(--ink-2);font-size:13px}
 .viewtools{position:absolute;right:10px;top:62px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+/* Vistas rápidas de la cámara */
+.camvistas{display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.camvistas button{border:0;background:transparent;color:var(--ink-2);font:600 11.5px var(--f-body);padding:5px 9px;border-radius:7px;cursor:pointer;text-align:right;min-height:26px}
+.camvistas button:hover{background:var(--accent-soft);color:var(--ink)}
+.camvistas button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.camhint{position:absolute;right:10px;bottom:10px;margin:0;max-width:46%;padding:4px 9px;border-radius:8px;font-size:11px;color:var(--ink-2);
+  background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--line);pointer-events:none;text-align:right}
+@media (max-width:720px){.camhint{display:none}}
 .pwr{padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--line);font-size:12px;text-align:right}
 .pwr b{display:block;font:500 18px var(--f-mono);color:var(--ink)}
 .pwr span{color:var(--ink-2)}

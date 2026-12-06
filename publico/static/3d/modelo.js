@@ -327,13 +327,24 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 600);
 camera.position.set(14.5, 11, 21);
+// Cámara fácil de mover: arrastrar = girar · clic derecho, Shift o dos dedos = desplazar · rueda = acercar hacia el
+// puntero · flechas = desplazar · doble clic = acercarse a ese punto · botones de vistas rápidas.
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.enableDamping = true; controls.dampingFactor = 0.09;
 controls.target.set(0.4, 6.4, 0);
-controls.minDistance = 2.5; controls.maxDistance = 34;
-controls.maxPolarAngle = Math.PI * 0.53;
+controls.minDistance = 1.2; controls.maxDistance = 120;
+controls.maxPolarAngle = Math.PI * 0.495;      // casi a ras del piso, sin atravesarlo
+controls.screenSpacePanning = true;            // desplazar mueve la vista como en un mapa
+controls.zoomToCursor = true;                  // la rueda acerca hacia donde apunta el mouse
+controls.rotateSpeed = 0.75; controls.panSpeed = 1.1; controls.zoomSpeed = 1.15; controls.keyPanSpeed = 22;
+canvas.tabIndex = 0; controls.listenToKeyEvents(canvas); // flechas para desplazar (con la vista seleccionada; no choca con el modo presentación)
+// Que el punto de mira nunca se pierda fuera del campus ni bajo el piso
+controls.addEventListener('change', () => {
+  const t = controls.target;
+  t.x = Math.max(-60, Math.min(60, t.x)); t.z = Math.max(-60, Math.min(60, t.z)); t.y = Math.max(0.3, Math.min(24, t.y));
+});
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8aa4ad, 1.25));
 const sun = new THREE.DirectionalLight(0xffffff, 2.1);
@@ -344,17 +355,118 @@ sun.shadow.bias = -0.0004;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xcfe8ff, 0.6); fill.position.set(-10, 8, -6); scene.add(fill);
 
-const floorMat = new THREE.MeshStandardMaterial({ color: 0xd3dfe2, roughness: 0.95 });
-const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 96), floorMat); // amplio: por aquí llega el camión del proveedor
+/* ==========================================================================
+   CAMPUS (estilizado, inspirado en el recinto de la UCE en San Pedro de Macorís)
+   Rectoría con base terracota, franja blanca y cornisa marrón; banderas; palmas; setos recortados;
+   césped; plaza adoquinada frente al dispensador (donde hacen fila los estudiantes) y un carril de
+   servicio a la izquierda por donde entra el camión del proveedor. Todo hecho con geometría simple.
+   ========================================================================== */
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x8fbf6a, roughness: 1 });         // césped
+const floor = new THREE.Mesh(new THREE.CircleGeometry(240, 96), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-const grid = new THREE.GridHelper(40, 40, 0xbfcfd3, 0xbfcfd3);
-grid.material.transparent = true; grid.material.opacity = 0.5; grid.position.y = 0.002; scene.add(grid);
-
+const grid = new THREE.GridHelper(40, 40, 0xbfcfd3, 0xbfcfd3); grid.visible = false; scene.add(grid); // (sin cuadrícula en el campus)
+const campus = new THREE.Group(); scene.add(campus);
+const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
+function buildCampus() { // se llama después de definir materiales y ayudantes
+  const cm = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; campus.add(m); return m; };
+  const flat = (w, d, mat, x, z, y = 0.01) => { const m = cm(new THREE.PlaneGeometry(w, d), mat, x, y, z); m.rotation.x = -Math.PI / 2; return m; };
+  const tex = (w, h, paint, rx = 1, ry = 1) => { const t = canvasTex(w, h); paint(t.ctx, w, h); t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; t.tex.repeat.set(rx, ry); t.tex.needsUpdate = true; return t.tex; };
+  // Cielo tropical (degradado) con niebla suave en el horizonte
+  skyMat.map = tex(8, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3f8fd6'); g.addColorStop(0.42, '#8cc6ef'); g.addColorStop(0.5, '#dcefff'); g.addColorStop(1, '#dcefff'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), skyMat));
+  scene.fog = new THREE.Fog(0xdcefff, 150, 400);
+  // Nubes
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2 + 0.3, r = 230 + (i % 3) * 40, g = new THREE.Group();
+    for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(9 + (k % 2) * 5, 12, 8), cloudMat); s.position.set(k * 11 - 16, (k % 2) * 3, (k % 3) * 4); s.scale.y = 0.55; g.add(s); }
+    g.position.set(Math.cos(a) * r, 85 + (i % 4) * 12, Math.sin(a) * r); g.lookAt(0, 85, 0); campus.add(g);
+  }
+  // Plaza adoquinada frente al dispensador (aquí hacen fila los estudiantes)
+  const paveTex = tex(256, 256, (c) => { c.fillStyle = '#d9d3c7'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#bdb4a4'; c.lineWidth = 3;
+    for (let i = 0; i <= 256; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 256); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(256, i); c.stroke(); }
+    c.fillStyle = 'rgba(160,92,60,.18)'; for (let i = 0; i < 256; i += 64) for (let j = 0; j < 256; j += 64) c.fillRect(i + 2, j + 2, 28, 28); }, 6, 7);
+  const paveMat = new THREE.MeshStandardMaterial({ map: paveTex, roughness: 0.95 });
+  flat(22, 26, paveMat, 4, 4);                                          // plaza (x -7..15, z -9..17)
+  flat(6, 60, paveMat, 4, 47, 0.008);                                   // andén hacia los edificios (+z)
+  flat(60, 6, paveMat, 45, 2, 0.008);                                   // andén hacia la derecha
+  flat(6, 50, paveMat, 4, -34, 0.008);                                  // andén hacia la Rectoría
+  // Carril de servicio (asfalto) por donde llega el camión del proveedor
+  const roadTex = tex(256, 64, (c) => { c.fillStyle = '#4a5055'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#e8d36a'; for (let x = 8; x < 256; x += 64) c.fillRect(x, 30, 32, 4); }, 12, 1);
+  flat(96, 8.5, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9 }), -55, 7.4, 0.012);
+  flat(96, 0.6, new THREE.MeshStandardMaterial({ color: 0xcfc8ba }), -55, 3.0, 0.014);   // bordillo
+  flat(96, 0.6, new THREE.MeshStandardMaterial({ color: 0xcfc8ba }), -55, 11.8, 0.014);
+  // Materiales del campus
+  const M2 = { terra: std(0xb5543a, 0, 0.85), white: std(0xf2efe6, 0, 0.8), cornice: std(0x6b3a2a, 0, 0.7), glass: std(0x23384a, 0.4, 0.2),
+    cream: std(0xeadfc6, 0, 0.85), green: std(0x2e7d4f, 0.1, 0.6), hedge: std(0x2f6b2e, 0, 0.95), trunk: std(0x8a6a4a, 0, 0.95),
+    frond: new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.9, side: THREE.DoubleSide }), leaf: std(0x3c7a37, 0, 0.95),
+    pole: std(0xd9dde0, 0.8, 0.3), bench: std(0x7a5236, 0, 0.8), metal: std(0x3a4247, 0.6, 0.4), roof: std(0x8a4a33, 0, 0.8) };
+  const box = (w, h, d, mat, x, y, z) => cm(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+  // Rectoría (al fondo): base terracota, franja blanca inclinada, cornisa marrón, vidrios oscuros y columnas
+  { const z = -46, W = 70;
+    box(W, 9, 14, M2.terra, 0, 4.5, z); box(W + 1, 1.2, 15, M2.cornice, 0, 9.6, z);
+    const band = box(W - 18, 8, 1.2, M2.white, 0, 14.2, z + 6.6); band.rotation.x = -0.12;           // franja blanca
+    box(W - 16, 1, 3, M2.cornice, 0, 18.4, z + 6); box(W, 7, 12, M2.white, 0, 14, z - 1); box(W + 1, 1, 13, M2.cornice, 0, 17.8, z - 1);
+    for (let x = -30; x <= 30; x += 6) box(4, 3.5, 0.3, M2.glass, x, 5, z + 7.1);
+    for (let x = -32; x <= 32; x += 4) box(0.6, 9, 0.6, M2.white, x, 4.5, z + 7.6);                    // columnas blancas
+    box(14, 6, 0.3, M2.glass, 0, 3, z + 7.2);                                                           // entrada
+    // Banderas: República Dominicana (cuarteles azul/rojo con cruz blanca) y una verde institucional
+    const flagTex = tex(96, 64, (c) => { c.fillStyle = '#002d62'; c.fillRect(0, 0, 44, 28); c.fillRect(52, 36, 44, 28); c.fillStyle = '#ce1126'; c.fillRect(52, 0, 44, 28); c.fillRect(0, 36, 44, 28); c.fillStyle = '#fff'; c.fillRect(44, 0, 8, 64); c.fillRect(0, 28, 96, 8); });
+    const flags = [new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0x1f7a3f, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide })];
+    [-9, 0, 9].forEach((x, i) => { cm(new THREE.CylinderGeometry(0.18, 0.22, 17, 10), M2.pole, x, 8.5, z + 16); const f = cm(new THREE.PlaneGeometry(4.2, 2.8), flags[i], x + 2.2, 15.3, z + 16); f.userData.flag = true; });
+    for (let x = -32; x <= 32; x += 2.2) box(2, 1.3, 1.6, M2.hedge, x, 0.65, z + 10.5);              // setos recortados
+  }
+  // Edificio académico (izquierda): crema, 3 pisos con pasillos, barandas y marcos verdes
+  { const x = -62, z = -18;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = Math.PI / 2.6; campus.add(g);
+    const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+    add(new THREE.BoxGeometry(48, 18, 12), M2.cream, 0, 9, 0); add(new THREE.BoxGeometry(49, 1, 14), M2.roof, 0, 18.4, 0);
+    for (let f = 0; f < 3; f++) {
+      add(new THREE.BoxGeometry(48, 0.5, 3), M2.white, 0, 6 * f + 0.25, 7.4);                   // losa del pasillo
+      add(new THREE.BoxGeometry(48, 1.2, 0.2), M2.green, 0, 6 * f + 1.1 + (f ? 0 : 99), 8.8);     // baranda
+      for (let k = -21; k <= 21; k += 6) { add(new THREE.BoxGeometry(3, 3.2, 0.2), M2.glass, k, 6 * f + 3, 6.05); add(new THREE.BoxGeometry(3.4, 0.3, 0.3), M2.green, k, 6 * f + 4.7, 6.1); }
+    }
+    for (let k = -24; k <= 24; k += 6) add(new THREE.BoxGeometry(0.7, 18, 0.7), M2.white, k, 9, 8.8);
+    add(new THREE.BoxGeometry(5, 19, 13), M2.terra, -26, 9.5, 0);                                  // escalera terracota
+  }
+  // Edificio de aulas (derecha): terracota con franja blanca
+  { const g = new THREE.Group(); g.position.set(64, 0, -6); g.rotation.y = -Math.PI / 2.4; campus.add(g);
+    const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); return m; };
+    add(new THREE.BoxGeometry(40, 12, 11), M2.terra, 0, 6, 0); add(new THREE.BoxGeometry(40, 3.5, 11.4), M2.white, 0, 13.6, 0);
+    add(new THREE.BoxGeometry(41, 0.8, 12), M2.cornice, 0, 15.7, 0);
+    for (let k = -16; k <= 16; k += 5) for (const y of [3.5, 8.5]) add(new THREE.BoxGeometry(3, 2.6, 0.2), M2.glass, k, y, 5.6);
+  }
+  // Letrero del edificio junto a la plaza
+  { const sTex = tex(256, 96, (c) => { c.fillStyle = '#1f7a3f'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#f5d046'; c.fillRect(0, 84, 256, 12);
+      c.fillStyle = '#fff'; c.font = '800 40px "Baloo 2", system-ui'; c.fillText('Edificio I', 20, 52); c.font = '600 18px "Baloo 2", system-ui'; c.fillText('Bebedero AquaVida · Campus', 20, 76); });
+    box(0.3, 4, 0.3, M2.metal, 13.2, 2, -6.5); box(0.3, 4, 0.3, M2.metal, 18.8, 2, -6.5);
+    cm(new THREE.PlaneGeometry(6, 2.25), new THREE.MeshStandardMaterial({ map: sTex }), 16, 4.6, -6.3); }
+  // Palmas (tronco curvo + hojas caídas) y árboles redondos
+  const frondGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(0.9, 2.6, 0, 6.2); s.quadraticCurveTo(-0.9, 2.6, 0, 0); return new THREE.ShapeGeometry(s, 6); })();
+  const palm = (x, z, h = 13, lean = 0.6) => {
+    const pts = []; for (let i = 0; i <= 6; i++) { const k = i / 6; pts.push(new THREE.Vector3(x + Math.sin(k * 1.4) * lean * 2, k * h, z + Math.sin(k * 1.2) * lean)); }
+    const curve = new THREE.CatmullRomCurve3(pts); cm(new THREE.TubeGeometry(curve, 10, 0.42, 7), M2.trunk);
+    const top = pts[6];
+    for (let i = 0; i < 8; i++) { const f = new THREE.Mesh(frondGeo, M2.frond); f.position.copy(top); f.rotation.set(-1.0 - (i % 2) * 0.35, i / 8 * Math.PI * 2, 0, 'YXZ'); campus.add(f); }
+  };
+  [[-12, -12], [20, -12], [-14, 20], [22, 22], [30, -20], [-30, -24], [-24, 30], [34, 14], [12, -30], [-6, -30], [40, 36], [-40, 18], [-20, -38], [26, -40]].forEach(([x, z], i) => palm(x, z, 12 + (i % 3) * 2.5, 0.4 + (i % 4) * 0.25));
+  const tree = (x, z, r = 4.5) => { cm(new THREE.CylinderGeometry(0.5, 0.7, 5, 8), M2.trunk, x, 2.5, z); [[0, 0, 0], [r * 0.6, -0.8, 0.4], [-r * 0.5, -1, -0.5], [0.3, 1.3, r * 0.4]].forEach(([dx, dy, dz]) => cm(new THREE.SphereGeometry(r * 0.8, 10, 8), M2.leaf, x + dx, 6.5 + dy, z + dz)); };
+  [[-46, 40], [52, 34], [-38, -44], [44, -38], [70, 30], [-70, 30], [-8, 70], [30, 70]].forEach(([x, z]) => tree(x, z));
+  // Bancas alrededor de la plaza
+  const bench = (x, z, ry) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; campus.add(g);
+    const a = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); g.add(m); };
+    a(new THREE.BoxGeometry(5, 0.3, 1.4), M2.bench, 0, 1.6, 0); a(new THREE.BoxGeometry(5, 1.2, 0.25), M2.bench, 0, 2.5, -0.6);
+    for (const dx of [-2.2, 2.2]) a(new THREE.BoxGeometry(0.25, 1.6, 1.2), M2.metal, dx, 0.8, 0); };
+  bench(13.5, 8, -Math.PI / 2); bench(13.5, 14, -Math.PI / 2); bench(-4.5, 15, Math.PI / 2);
+}
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function applyTheme() {
-  scene.background = new THREE.Color(cssVar('--scene') || '#e2eaec');
-  floorMat.color.set(cssVar('--floor') || '#d3dfe2');
-  grid.material.color.set(cssVar('--grid') || '#bfcfd3');
+  // El campus siempre es de día; en modo oscuro el cielo pasa a atardecer
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  scene.background = new THREE.Color(dark ? '#1d2b45' : '#dcefff');
+  if (scene.fog) scene.fog.color.set(dark ? 0x3a3f5a : 0xdcefff);
+  skyMat.color.set(dark ? 0x9a8cb8 : 0xffffff);
+  floorMat.color.set(dark ? 0x5f8a4a : 0x8fbf6a);
   drawChartsSoon();
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -411,6 +523,8 @@ function canvasTex(w, h) {
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return { cv, ctx: cv.getContext('2d'), tex };
 }
+
+buildCampus();
 
 /* ---------- Registro de piezas ---------- */
 const parts = {};
@@ -738,7 +852,7 @@ const SUP = { estado: '', llega: 0, paint: null };
    Llega el camión → baja el repartidor → camina con la manguera → la conecta en la toma de llenado →
    el depósito principal se llena (el nivel lo da el sensor) → desconecta → vuelve al camión → se va.
    Las fases duran ~12 s hasta conectar, lo mismo que espera el servidor antes de empezar a llenar. */
-const TRUCK_Z = 7.4, TRUCK_PARK = -15.5, TRUCK_IN = -70, TRUCK_OUT = 75;
+const TRUCK_Z = 7.4, TRUCK_PARK = -15.5, TRUCK_IN = -70, TRUCK_OUT = -78; // sale en reversa por el carril de servicio
 const VIS = { fase: '', t: 0, salir: false, curveKey: '', curve: null };
 const truck = new THREE.Group(); truck.visible = false; truck.position.set(TRUCK_IN, 0, TRUCK_Z); scene.add(truck);
 const truckWheels = [];
@@ -1981,6 +2095,13 @@ const CAMS = {
   cooling: { p: [8.8, 5.2, 7.6], t: [0.8, 3.2, 0.1] },
   aviso: { p: [10.5, 15.5, 18.5], t: [3.0, 11.6, 0.4] }, // ESP32 → servidor → proveedor
   abasto: { p: [6.5, 19.0, 40.0], t: [-6.5, 1.0, 2.5] }, // camión del proveedor y la toma de llenado (arriba del recuadro)
+  // vistas rápidas (botones de la cámara)
+  frente: { p: [2.0, 7.5, 15.5], t: [0.8, 6.2, 0] },
+  lado: { p: [-15.5, 9.5, 3.5], t: [-1.2, 6.8, 0] },
+  atras: { p: [-5.5, 8.5, -16], t: [0, 5.5, 0] },
+  arriba: { p: [0.6, 31, 5.5], t: [0.4, 5, 0] },
+  campus: { p: [42, 30, 64], t: [-2, 5, 4] },
+  fila: { p: [16, 12, 30], t: [2, 4.5, 8] },   // simulación de uso: la fila de estudiantes
 };
 let camGoal = null;
 function camTo(name) { if (!UI.guide) return; const c = CAMS[name]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) }; }
@@ -2023,6 +2144,22 @@ canvas.addEventListener('pointermove', ev => {
   canvas.style.cursor = hovered ? 'pointer' : 'grab';
 });
 canvas.addEventListener('pointerleave', () => { hovered = null; });
+// Doble clic: acercarse al punto que se tocó (sirve para ver rincones difíciles)
+canvas.addEventListener('dblclick', (ev) => {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObjects(scene.children, true).find((h) => h.object.visible && h.object.isMesh && !h.object.userData.pickThrough);
+  if (!hit) return;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dist = Math.max(4, Math.min(14, camera.position.distanceTo(hit.point) * 0.45));
+  camGoal = { p: hit.point.clone().add(dir.multiplyScalar(dist)), t: hit.point.clone() };
+});
+// Vistas rápidas de la cámara (funcionan aunque la cámara guiada esté apagada)
+$('#camVistas').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-vista]'); if (!b) return;
+  const c = CAMS[b.dataset.vista]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) };
+});
 
 function selectPart(id, focus = true) {
   selected = id; renderPartDetail(); openTab('piezas');

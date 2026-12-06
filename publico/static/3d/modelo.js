@@ -1,3 +1,4 @@
+import { SimulacionUso, horaTexto } from './simulacion-uso.js'; // motor de la simulación de uso (sin gráficos)
 /* ==========================================================================
    CONTENIDO EDITABLE
    Todos los textos, precios, consumos y datos del prototipo están aquí.
@@ -300,6 +301,8 @@ const LIVE = {
 };
 const DEMO_NAME = CONFIG.usuario.nombre, DEMO_DISP = CONFIG.proyecto.dispensador;
 S.live = false;
+// Simulación de uso (pestaña «Simulación de uso»): estado compartido; el motor está en simulacion-uso.js
+const USO = { activo: false, corriendo: false, sim: null, vel: 60, rapido: false, pool: [], visitaId: 0, lastP: null, llego: 0, last: 0 };
 // Modo presentación (números de arriba): manual = avanza sólo cuando el presentador lo pide;
 // manualUntil = último paso que se puede reproducir; paused = congelado esperando; ff = adelantar rápido.
 S.manual = false; S.manualUntil = -1; S.paused = false; S.ff = false;
@@ -967,11 +970,11 @@ function updateVisita() {
   // avanza las fases que ya terminaron según el reloj (varias por cuadro si hace falta)
   for (let i = 0; i < 9 && VIS.fase; i++) {
     const antes = VIS.fase, t0 = VIS.t0;
-    VIS.t = (performance.now() - VIS.t0) / 1000;
+    VIS.t = (performance.now() - VIS.t0) / 1000 * (VIS.rate || 1); // rate > 1: visita en modo rápido
     pasoVisita();
     if (VIS.fase === antes) break;
     // la siguiente fase empieza donde terminó la anterior (si la anterior no tenía duración fija, empieza ahora)
-    VIS.t0 = DUR[antes] ? Math.min(performance.now(), t0 + DUR[antes] * 1000) : performance.now();
+    VIS.t0 = DUR[antes] ? Math.min(performance.now(), t0 + DUR[antes] * 1000 / (VIS.rate || 1)) : performance.now();
   }
 }
 function pasoVisita() {
@@ -1467,6 +1470,7 @@ function drawScreen(t) {
   // En mantenimiento la pantalla lo avisa (salvo que esté terminando una venta)
   const sc = S.maint && !S.running && !(S.live && LIVE.phase === 'dispensing') ? 'maint' : S.screen;
   if (sc === 'maint') scrMaint(c, t);
+  else if (sc === 'uso') scrUso(c, t);
   else if (sc === 'idle') scrIdle(c, t);
   else if (sc === 'oos') scrOOS(c, t);
   else if (sc === 'qr') scrQR(c, t);
@@ -1788,7 +1792,7 @@ function physics(dt) {
   if (sensorTimers.tp > 3) { sensorTimers.tp = 0; sensorPulse.tp = 1; }
   // Alerta de nivel bajo → aviso al proveedor. Con plataforma (o demo) conectada, el aviso lo maneja el servidor
   // y aquí sólo se refleja (verAviso); sin conexión se simula localmente con los mismos pasos.
-  if (!S.platform && !S.live) avisoLocal(dt);
+  if (!S.platform && !S.live && !USO.activo) avisoLocal(dt);
 }
 // Simulación local (modelo suelto, sin plataforma): mismos pasos y tiempos que el servidor.
 let LOCAL_AV = null;
@@ -1852,7 +1856,7 @@ function avisoCaption(title, text) {
   if (!title.startsWith('Depósito') && !title.startsWith('No se pudo')) camTo(title.startsWith('Llegó') || VIS.fase ? 'abasto' : 'aviso');
 }
 function physicsDemo(dt) {
-  if (S.active.bomba1) {
+  if (S.active.bomba1 && !USO.activo) {
     const ml = H.caudalBomba1Lmin * 1000 / 60 * dt;
     const avail = S.tank1 * H.depositoPrincipalL * 1000;
     const mv = Math.min(ml, avail);
@@ -1863,7 +1867,7 @@ function physicsDemo(dt) {
       S.temp = (v2Antes * S.temp + mv * RF.tempAmbiente) / (v2Antes + mv);
     }
   }
-  if (flowing()) {
+  if (flowing() && !USO.activo) {
     const ml = H.caudalSalidaLmin * 1000 / 60 * dt;
     S.realML += ml; S.tank2 = Math.max(0, S.tank2 - ml / (H.depositoSecundarioL * 1000));
     S.sensorML = S.realML / (1 + S.err);
@@ -1912,7 +1916,7 @@ function idleCaption() {
 function tapAt(x, y) { S.tap = { x, y, t0: performance.now() }; }
 
 async function runCycle(ml) {
-  if (S.running) return;
+  if (S.running || USO.activo) return;
   if (S.maint) { $('#capStep').textContent = 'Mantenimiento'; $('#capTitle').textContent = 'El dispensador está en mantenimiento'; $('#capText').textContent = 'No vende mientras dure. Termina el mantenimiento (o espera a que el proveedor llene el depósito) para comprar.'; return; }
   if (S.tank1 < 0.05) { S.screen = 'oos'; $('#capStep').textContent = 'Alerta'; $('#capTitle').textContent = 'Depósito principal vacío'; $('#capText').textContent = 'El ESP32 bloquea la venta hasta reabastecer. Usa «Reabastecer».'; return; }
   S.running = true; refreshButtons();
@@ -2101,7 +2105,7 @@ const CAMS = {
   atras: { p: [-5.5, 8.5, -16], t: [0, 5.5, 0] },
   arriba: { p: [0.6, 31, 5.5], t: [0.4, 5, 0] },
   campus: { p: [42, 30, 64], t: [-2, 5, 4] },
-  fila: { p: [16, 12, 30], t: [2, 4.5, 8] },   // simulación de uso: la fila de estudiantes
+  fila: { p: [24, 17, 44], t: [0, 4, 9] },     // simulación de uso: la fila de estudiantes y la plaza
 };
 let camGoal = null;
 function camTo(name) { if (!UI.guide) return; const c = CAMS[name]; camGoal = { p: new THREE.Vector3(...c.p), t: new THREE.Vector3(...c.t) }; }
@@ -2242,6 +2246,7 @@ function frame(now) {
   const dt = S.paused ? 0 : dtR * S.speed * (S.ff ? 6 : 1); const t = now / 1000;
   physics(dt); pumpWaiters();
   updateVisita(); // la visita del proveedor va con el reloj real
+  usoFrame();     // simulación de uso (si está activa)
 
   // niveles
   water1.scale.y = Math.max(0.0001, S.tank1 * T1.innerH);
@@ -2419,6 +2424,7 @@ function refreshButtons() {
     b.disabled = S.live ? (LIVE.buying || LIVE.phase === 'dispensing' || LIVE.phase === 'oos') : (S.running && !S.choice);
     b.title = S.live ? `Comprar ${b.dataset.ml} mL con tu saldo de prueba (requiere sesión en la app)` : `Simular la compra de ${b.dataset.ml} mL`;
     if (S.maint) { b.disabled = true; b.title = 'El dispensador está en mantenimiento: no vende hasta terminar'; }
+    if (USO.activo) { b.disabled = true; b.title = 'Durante la simulación de uso compran los estudiantes simulados'; }
   });
   refreshSimButtons();
 }
@@ -2944,7 +2950,7 @@ $('#modeSeg').addEventListener('click', (e) => { const b = e.target.closest('but
 S.platform = false;
 let syncFails = 0, syncSkipUntil = 0;
 async function syncDemo() {
-  if (S.live || Date.now() < syncSkipUntil) return;
+  if (S.live || USO.activo || Date.now() < syncSkipUntil) return; // durante la simulación de uso el modelo usa su propio depósito
   try {
     const d = await liveFetch(`/api/simulador/dispensadores/${encodeURIComponent(LIVE.id)}`);
     syncFails = 0;
@@ -2970,6 +2976,261 @@ setInterval(() => { if (S.live) { renderLiveStatus(); if (!LIVE.me) liveSession(
   }
   if (qp.get('modo') === 'vivo' || BRIDGE) setMode('vivo');
 }
+
+/* ==========================================================================
+   SIMULACIÓN DE USO EN 3D (pestaña «Simulación de uso»)
+   El motor (simulacion-uso.js) decide quién llega, quién espera, quién compra y cuándo viene el
+   proveedor. Aquí sólo se dibuja: estudiantes que caminan por la plaza, hacen fila, llenan su
+   botella en la boquilla y se van; el dispensador bombea de verdad; y si el agua se acaba llega el
+   camión del proveedor (la misma animación de la visita). Los números se ven en la pantalla del
+   dispensador, en los contadores sobre el 3D y en la pestaña.
+   ========================================================================== */
+const SERV = new THREE.Vector3(BOT.x + 0.1, 0, 3.8);                     // donde se para quien compra
+const QPOS = (k) => (k < 6 ? new THREE.Vector3(0.1 + (k % 2 ? 0.45 : -0.45), 0, 6.6 + 2.4 * k)
+  : new THREE.Vector3(2.8 + 2.5 * (k - 6), 0, 19.2 + (k % 2) * 0.4));      // fila: hacia +z y luego dobla a la derecha
+const SPAWNS = [[4, 50], [48, 2], [32, 34], [-16, 34], [22, 46]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+const SKINS = [0xc98b5e, 0x8d5a3b, 0xe0b48c, 0x6b4430, 0xb87d55, 0xa86b45];
+const SHIRTS = [0x1f7a3f, 0xf5d046, 0xf4f4f4, 0x2a5db0, 0xd9534f, 0x7d4fb0, 0x20a39e, 0xf28c28, 0x1f7a3f];
+const PANTS = [0x2b3640, 0x3b4f7a, 0x5b4a3a, 0x222222, 0x46505a];
+const BAGS = [0x1c1f22, 0x7a2e2e, 0x23466e, 0x3e5e2e, 0x5a4a8a];
+function makeStudent(i) {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const m = (c, r = 0.75) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const skin = m(SKINS[i % SKINS.length], 0.7), shirt = m(SHIRTS[(i * 3) % SHIRTS.length]), pants = m(PANTS[i % PANTS.length], 0.85);
+  const add = (geo, mat, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+  const B = {};
+  for (const z of [-0.4, 0.4]) {
+    const hip = new THREE.Group(); hip.position.set(0, 4.0, z); g.add(hip);
+    add(new THREE.BoxGeometry(0.58, 3.75, 0.58), pants, 0, -1.88, 0, hip); add(new THREE.BoxGeometry(1.0, 0.38, 0.68), m(i % 2 ? 0xf2f2f2 : 0x22262a), 0.17, -3.8, 0, hip);
+    B[z < 0 ? 'legL' : 'legR'] = hip;
+  }
+  add(new THREE.BoxGeometry(1.15, 3.0, 1.8), shirt, 0, 5.5, 0);
+  add(new THREE.BoxGeometry(0.9, 2.2, 1.4), m(BAGS[i % BAGS.length], 0.9), -0.98, 5.6, 0);            // mochila
+  add(new THREE.BoxGeometry(0.45, 0.4, 0.45), skin, 0, 7.15, 0);
+  add(new THREE.SphereGeometry(0.6, 18, 14), skin, 0, 7.85, 0);
+  const hair = add(new THREE.SphereGeometry(0.64, 18, 10, 0, Math.PI * 2, 0, Math.PI * (i % 3 === 0 ? 0.62 : 0.5)), m([0x1b1410, 0x3a2416, 0x0e0b09][i % 3], 0.9), -0.05, 7.95, 0);
+  hair.rotation.z = 0.25;
+  for (const z of [-1.05, 1.05]) {
+    const sh = new THREE.Group(); sh.position.set(0, 6.75, z); g.add(sh);
+    add(new THREE.BoxGeometry(0.42, 2.8, 0.42), shirt, 0, -1.4, 0, sh); add(new THREE.SphereGeometry(0.27, 10, 8), skin, 0, -2.9, 0, sh);
+    B[z < 0 ? 'armL' : 'armR'] = sh;
+  }
+  // su botella reutilizable (en la mano izquierda mientras camina)
+  const bot = add(new THREE.CylinderGeometry(0.28, 0.28, 1.2, 14), m([0x2c9e66, 0x2a7fc9, 0xe85d75, 0xf2a516][i % 4], 0.4), 0, -3.2, 0, B.armL);
+  const s = 0.92 + (i % 5) * 0.035; g.scale.setScalar(s);
+  return { g, B, bot, p: null, peeked: false, via: null, exit: null, walkT: Math.random() * 10 };
+}
+function usoAvatar(p) {
+  if (!USO.pool.length) for (let i = 0; i < 18; i++) USO.pool.push(makeStudent(i));
+  const av = USO.pool.find((a) => !a.p); if (!av) return null;
+  av.p = p; av.peeked = false; av.holding = false;
+  const sp = SPAWNS[Math.floor(Math.random() * SPAWNS.length)];
+  av.g.position.set(sp.x + (Math.random() - 0.5) * 3, 0, sp.z + (Math.random() - 0.5) * 3);
+  av.exit = SPAWNS[Math.floor(Math.random() * SPAWNS.length)].clone().add(new THREE.Vector3((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4));
+  av.via = new THREE.Vector3(3 + Math.random() * 3, 0, 9 + Math.random() * 6);   // los que ven la fila larga se acercan y se dan la vuelta
+  av.g.visible = true; av.bot.visible = true;
+  return av;
+}
+function usoLiberar(av) { av.p = null; av.g.visible = false; av.B.armR.quaternion.identity(); }
+const tmpU = new THREE.Vector3();
+function usoAvatares(dR) {
+  const sim = USO.sim; if (!sim) return;
+  const paso = 7.4 * Math.min(USO.velEf || 1, 14) * dR;     // a velocidades altas caminan más rápido (si no, nunca llegan)
+  for (const av of USO.pool) {
+    const p = av.p; if (!p) continue;
+    let target, mirar = null;
+    if (sim.atendiendo === p) { target = SERV; mirar = new THREE.Vector3(0, 0, -1); }
+    else {
+      const k = sim.cola.indexOf(p);
+      if (k >= 0) { target = QPOS(k); mirar = new THREE.Vector3(SERV.x - target.x, 0, SERV.z - target.z); }
+      else if (p.fase === 'salir') { target = (p.motivo === 'cola' || p.motivo === 'mantenimiento') && !av.peeked ? av.via : av.exit; }
+      else target = QPOS(Math.min(sim.cola.length, 9));
+    }
+    tmpU.copy(target).sub(av.g.position); tmpU.y = 0;
+    const dist = tmpU.length(), moving = dist > 0.15;
+    if (moving) {
+      const d = Math.min(dist, paso); av.g.position.addScaledVector(tmpU.normalize(), d);
+      av.g.rotation.y = Math.atan2(-tmpU.z, tmpU.x); av.walkT += dR * 7.5 * Math.min(USO.velEf || 1, 3);
+    } else if (mirar) av.g.rotation.y = Math.atan2(-mirar.z, mirar.x);
+    const sw = moving ? Math.sin(av.walkT) * 0.55 : 0;
+    av.B.legL.rotation.z = sw; av.B.legR.rotation.z = -sw; av.B.armL.rotation.z = -sw * 0.6;
+    // en la boquilla: deja su botella bajo el dispensador y apunta con el brazo
+    const enBoquilla = sim.atendiendo === p && !moving && p.fase !== 'acercarse';
+    av.bot.visible = !enBoquilla;
+    if (enBoquilla) { av.g.updateMatrixWorld(true); const loc = av.g.worldToLocal(new THREE.Vector3(BOT.x, 2.9, BOT.z + 0.4)).sub(av.B.armR.position).normalize(); av.B.armR.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), loc), 0.3); }
+    else { av.B.armR.quaternion.slerp(new THREE.Quaternion(), 0.25); av.B.armR.rotation.z = sw * 0.6; }
+    if (p.fase === 'salir' && !moving) {
+      if ((p.motivo === 'cola' || p.motivo === 'mantenimiento') && !av.peeked) av.peeked = true;
+      else usoLiberar(av);
+    }
+  }
+}
+// Proveedor del motor → misma animación de aviso y visita del camión
+function usoProveedor() {
+  const sim = USO.sim, P = sim.prov;
+  if (P !== USO.lastP) { if (P) USO.visitaId++; USO.lastP = P; }
+  let a = null;
+  if (P) {
+    const E = { enviado: 'enviado', en_camino: 'confirmado', conectando: 'en_sitio', llenando: 'en_sitio', desconectando: 'reabastecido' };
+    a = { id: 'uso' + USO.visitaId, tipo: 'aviso', estado: E[P.estado], nivel: P.nivel ?? sim.main, conectando: P.estado === 'conectando',
+      llego: USO.llego, llega_en_s: P.estado === 'en_camino' ? Math.max(0, Math.round(P.hasta - sim.t)) : null, reabastecido: Date.now() };
+  }
+  verAviso(a, { llenando: P && P.estado === 'llenando' });
+}
+// Cada cuadro: avanza el motor y pasa su estado al dispensador 3D
+function usoFrame() {
+  const sim = USO.sim; if (!USO.activo || !sim) return;
+  const now = performance.now(), dR = Math.min(0.5, (now - (USO.last || now)) / 1000); USO.last = now;
+  const visitando = (sim.prov && ['conectando', 'llenando', 'desconectando'].includes(sim.prov.estado)) || !!VIS.fase;
+  USO.velEf = visitando ? Math.min(USO.vel, USO.rapido ? 60 : 20) : USO.vel;   // la visita se ve completa aunque vaya rápido
+  VIS.rate = USO.rapido ? 3 : 1;
+  // dispensador
+  const a = sim.atendiendo;
+  S.tank1 = sim.main; S.tank2 = sim.sec;
+  S.maint = sim.disponible ? null : 'Reabastecimiento: el proveedor está llenando el depósito';
+  S.llenando = !!(sim.prov && sim.prov.estado === 'llenando');
+  S.active.bomba1 = sim.sec < 0.9 && sim.main > 0.002;
+  const llen = !!(a && a.fase === 'llenando');
+  S.active.bomba2 = llen; S.active.valvula = llen; S.active.uv = llen;
+  if (a) {
+    S.selML = a.ml; S.targetML = a.ml; S.sensorML = a.servido || 0; S.realML = a.servido || 0; S.pulses = Math.floor(S.sensorML / 1000 * H.pulsosPorLitro);
+    S.bottleIn = a.fase === 'llenando' || a.fase === 'retirar' || a.fase === 'pagar'; if (S.bottleIn) bottle.visible = true;
+    S.screen = { acercarse: 'select', pagar: 'validate', llenando: 'dispense', retirar: 'done' }[a.fase] || 'uso';
+    S.cutoff = a.fase === 'retirar';
+  } else { S.bottleIn = false; S.screen = 'uso'; }
+  usoProveedor();
+  usoAvatares(dR);
+}
+// El reloj de la simulación avanza con un temporizador (no depende de cuántos cuadros dibuje el equipo)
+setInterval(() => {
+  const now = performance.now(), dR = Math.min(2, (now - (USO.lastSim || now)) / 1000); USO.lastSim = now;
+  if (USO.activo && USO.corriendo && USO.sim && !USO.sim.terminado) USO.sim.avanzar(dR * (USO.velEf || USO.vel));
+}, 100);
+// Pantalla del dispensador mientras nadie compra: impacto del día
+function scrUso(c, t) {
+  const r = USO.sim ? USO.sim.resumen() : null; if (!r) return scrIdle(c, t);
+  rr(c, 28, 62, 584, 250, 22, '#ffffff');
+  txt(c, 'HOY EN ESTE BEBEDERO', 52, 100, FNT(700, 17), D.eco);
+  txt(c, f0(r.botellas), 52, 186, FNT(800, 86), D.acc);
+  txt(c, 'botellas plásticas evitadas', 52, 222, FNT(700, 22), D.ink);
+  txt(c, `${f0(r.atendidos)} personas · ${f1(r.litros)} L servidos · ${f1(r.plasticoG / 1000)} kg de plástico`, 52, 262, FNT(600, 18), D.ink2);
+  txt(c, `${r.cola ? `En fila: ${r.cola}` : 'Sin fila'} · ${r.hora}`, 52, 292, FNT(600, 18), D.ink2);
+  drawDrop(c, 520, 250, 120, t);
+  const m = CONFIG.mensajesEco[Math.floor(t / 6) % CONFIG.mensajesEco.length];
+  rr(c, 28, 326, 584, 132, 20, '#ffffff');
+  txt(c, m.tag.toUpperCase(), 52, 360, FNT(700, 15), D.eco); txt(c, m.dato, 52, 410, FNT(800, 40), D.acc);
+  c.font = FNT(600, 17); c.fillStyle = D.ink; wrapText(c, m.texto, 230, 380, 360, 22);
+}
+
+/* ---- Pestaña: controles, indicadores, gráfico y registro ---- */
+const UI_USO = { kpis: $('#usoKpis'), ev: $('#usoEv'), chart: $('#usoChart'), evN: -1, serieN: -1 };
+function usoCfg() {
+  return { inicioH: Number($('#usoInicio').value), duracionH: Number($('#usoDur').value), escenario: $('#usoEsc').value, rapido: $('#usoRapido').checked };
+}
+function usoIniciar() {
+  if (USO.activo && USO.sim && !USO.sim.terminado) { USO.corriendo = !USO.corriendo; usoBotones(); return; }   // pausar / seguir
+  usoLimpiar();
+  if (S.live) setMode('demo');
+  stopAll(); S.manual = false;
+  USO.sim = new SimulacionUso(usoCfg());
+  USO.rapido = $('#usoRapido').checked;
+  USO.sim.on('llega', (p) => usoAvatar(p));
+  USO.sim.on('proveedorLlega', () => { USO.llego = Date.now(); });
+  USO.sim.on('fin', () => { USO.corriendo = false; usoBotones(); usoResumen(); });
+  USO.activo = true; USO.corriendo = true; USO.last = 0; USO.visitaId = 0; USO.lastP = null;
+  $('#usoHud').hidden = false; $('#usoResumen').hidden = true; UI_USO.evN = -1; UI_USO.serieN = -1;
+  camGoal = { p: new THREE.Vector3(...CAMS.fila.p), t: new THREE.Vector3(...CAMS.fila.t) };
+  $('#capStep').textContent = 'Simulación de uso'; $('#capTitle').textContent = 'Estudiantes usando el bebedero';
+  $('#capText').textContent = 'Llegan sobre todo en los cambios de clase y al almuerzo. Mira la fila, la boquilla y los contadores; si el agua se acaba, llega el proveedor.';
+  usoBotones(); usoPanel(true);
+}
+function usoLimpiar() {
+  USO.activo = false; USO.corriendo = false; USO.sim = null;
+  for (const av of USO.pool) usoLiberar(av);
+  Object.keys(S.active).forEach((k) => (S.active[k] = false));
+  S.maint = null; S.llenando = false; S.bottleIn = false; S.tank1 = H.nivelInicialPrincipal; S.tank2 = H.nivelInicialSecundario; S.screen = 'idle';
+  VIS.rate = 1; verAviso(null);
+  $('#usoHud').hidden = true;
+}
+function usoBotones() {
+  const b = $('#usoPlay');
+  b.textContent = !USO.activo || USO.sim?.terminado ? 'Iniciar simulación' : USO.corriendo ? 'Pausar' : 'Seguir';
+  $('#usoAdel').disabled = !USO.activo || !USO.sim || USO.sim.terminado;
+  for (const el of [$('#usoInicio'), $('#usoDur'), $('#usoEsc')]) el.disabled = USO.activo && !USO.sim?.terminado;
+}
+$('#usoPlay').addEventListener('click', usoIniciar);
+$('#usoReset').addEventListener('click', () => { usoLimpiar(); usoBotones(); usoPanel(true); $('#usoResumen').hidden = true; idleCaption(); });
+$('#usoAdel').addEventListener('click', () => { if (USO.sim) USO.sim.adelantarProveedor(); });
+$('#usoDur').addEventListener('input', (e) => { $('#usoDurTxt').textContent = `${e.target.value} h`; });
+$('#usoRapido').addEventListener('change', (e) => { USO.rapido = e.target.checked; if (USO.sim) USO.sim.cfg.rapido = e.target.checked; });
+$('#usoVel').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  USO.vel = Number(b.dataset.v); $('#usoVel').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+});
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+function usoPanel(forzar) {
+  const sim = USO.sim, r = sim ? sim.resumen() : null;
+  // contadores sobre el 3D
+  if (r) {
+    $('#hReloj').textContent = r.hora; $('#hVel').textContent = USO.corriendo ? `×${USO.velEf || USO.vel}` : 'En pausa';
+    $('#hBar').style.width = `${r.progreso * 100}%`; $('#hBot').textContent = f0(r.botellas);
+    $('#hAt').textContent = f0(r.atendidos); $('#hCola').textContent = r.cola; $('#hDep').textContent = `${f0(r.nivel * 100)} %`;
+    $('#hEstado').textContent = r.proveedor === 'enviado' ? 'Nivel bajo: se avisó al proveedor'
+      : r.proveedor === 'en_camino' ? `Proveedor en camino: llega en ${mmss(r.proveedorEn)}` : r.mantenimiento ? 'Mantenimiento: el proveedor está rellenando' : r.nivel < 0.02 && r.nivelFrio < 0.05 ? 'Sin agua' : '';
+  }
+  $('#usoBar').style.width = `${(r ? r.progreso : 0) * 100}%`;
+  $('#usoProgTxt').textContent = !r ? 'Lista para iniciar' : sim.terminado ? `Terminó a las ${r.hora}` : `${r.hora} · ${f0(r.progreso * 100)} % de ${sim.cfg.duracionH} h`;
+  // indicadores
+  const k = (lbl, val, cls = '') => `<div class="kpi ${cls}"><span>${lbl}</span><b>${val}</b></div>`;
+  const z = r || { botellas: 0, atendidos: 0, litros: 0, seFueron: 0, llegaron: 0, esperaProm: 0, colaMax: 0, visitas: 0, sinServicioMin: 0, ingresos: 0, plasticoG: 0, co2Kg: 0, energiaKWh: 0, atendidosHora: 0 };
+  const pctFue = z.llegaron ? z.seFueron / z.llegaron : 0;
+  UI_USO.kpis.innerHTML = [
+    k('Botellas plásticas evitadas', f0(z.botellas), 'eco'), k('Personas atendidas', `${f0(z.atendidos)} <small>(${f0(z.atendidosHora)}/h)</small>`),
+    k('Agua servida', `${f1(z.litros)} L`), k('Se fueron sin comprar', `${f0(z.seFueron)} <small>(${f0(pctFue * 100)} %)</small>`, pctFue > 0.15 ? 'warn' : ''),
+    k('Espera promedio en fila', mmss(z.esperaProm)), k('Fila más larga', `${z.colaMax} personas`, z.colaMax >= 8 ? 'warn' : ''),
+    k('Visitas del proveedor', f0(z.visitas)), k('Tiempo sin servicio', `${f0(z.sinServicioMin)} min`, z.sinServicioMin > 30 ? 'warn' : ''),
+    k('Ingresos (saldo)', money0(z.ingresos)), k('Plástico evitado', `${f1(z.plasticoG / 1000)} kg`, 'eco'),
+    k('CO₂e evitado', `${f1(z.co2Kg)} kg`, 'eco'), k('Energía usada', `${f2(z.energiaKWh)} kWh`),
+  ].join('');
+  // registro
+  if (sim && (forzar || sim.eventos.length !== UI_USO.evN)) {
+    UI_USO.evN = sim.eventos.length; UI_USO.ev.textContent = '';
+    for (const e of sim.eventos.slice(0, 40)) { const li = document.createElement('li'); li.className = e.tipo; const tm = document.createElement('time'); tm.textContent = e.hora; const sp = document.createElement('span'); sp.textContent = e.texto; li.append(tm, sp); UI_USO.ev.append(li); }
+  } else if (!sim) UI_USO.ev.textContent = '';
+  if (forzar || (sim && sim.serie.length !== UI_USO.serieN)) { UI_USO.serieN = sim ? sim.serie.length : 0; usoGrafico(); }
+}
+function usoGrafico() {
+  const cv = UI_USO.chart, c = cv.getContext('2d'), W = cv.width, Hh = cv.height, sim = USO.sim;
+  const css = getComputedStyle(document.documentElement), col = (n, d) => css.getPropertyValue(n).trim() || d;
+  c.clearRect(0, 0, W, Hh);
+  const pad = { l: 34, r: 34, t: 12, b: 26 }, w = W - pad.l - pad.r, h = Hh - pad.t - pad.b;
+  const n = (sim ? sim.cfg.duracionH : Number($('#usoDur').value)) * 4, serie = sim ? sim.serie : [];
+  const max = Math.max(4, ...serie.map((s) => s.atendidos + s.seFueron));
+  c.strokeStyle = col('--line', '#d5dfe2'); c.fillStyle = col('--ink-2', '#4c636c'); c.font = '11px system-ui'; c.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const y = pad.t + h - h * i / 4; c.beginPath(); c.moveTo(pad.l, y); c.lineTo(W - pad.r, y); c.stroke(); c.textAlign = 'right'; c.fillText(String(Math.round(max * i / 4)), pad.l - 6, y + 4); c.textAlign = 'left'; c.fillText(`${i * 25} %`, W - pad.r + 4, y + 4); }
+  const bw = w / n;
+  serie.forEach((s, i) => {
+    const x = pad.l + i * bw + 2, ha = h * s.atendidos / max, hf = h * s.seFueron / max;
+    c.fillStyle = col('--accent', '#0a8ea5'); c.fillRect(x, pad.t + h - ha, bw - 4, ha);
+    c.fillStyle = '#f2a516'; c.fillRect(x, pad.t + h - ha - hf, bw - 4, hf);
+  });
+  if (serie.length) { c.strokeStyle = col('--eco', '#2c9e66'); c.lineWidth = 2.5; c.beginPath(); serie.forEach((s, i) => { const x = pad.l + (i + 0.5) * bw, y = pad.t + h - h * s.nivel; i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); }
+  c.fillStyle = col('--ink-2', '#4c636c'); c.textAlign = 'center';
+  const ini = sim ? sim.cfg.inicioH : Number($('#usoInicio').value);
+  for (let hh = 0; hh <= n / 4; hh++) c.fillText(horaTexto((ini + hh) * 3600).replace(':00', ''), pad.l + hh * 4 * bw, Hh - 8);
+  c.textAlign = 'left';
+}
+function usoResumen() {
+  const r = USO.sim.resumen(), box = $('#usoResumen'), cfg = USO.sim.cfg;
+  const recs = [];
+  if (r.sinServicioMin > 30) recs.push(`el bebedero estuvo ${f0(r.sinServicioMin)} min sin servicio esperando al proveedor: conviene un depósito más grande (por ejemplo 50 L), avisar al proveedor antes (al 35 % en lugar del 20 %) o sumar visitas al plan semanal`);
+  if (r.colaMax >= 8) recs.push(`en los cambios de clase la fila llegó a ${r.colaMax} personas: un segundo bebedero cerca de las aulas reduciría la espera`);
+  if (!recs.length) recs.push('el bebedero alcanzó para la demanda de este escenario');
+  box.textContent = `En ${cfg.duracionH} h (${horaTexto(cfg.inicioH * 3600)} a ${r.hora}) el bebedero atendió a ${f0(r.atendidos)} personas (${f0(r.atendidosHora)} por hora), sirvió ${f1(r.litros)} L y evitó ${f0(r.botellas)} botellas plásticas (${f1(r.plasticoG / 1000)} kg de plástico y ${f1(r.co2Kg)} kg de CO₂e). El depósito de 25 L necesitó ${r.visitas} visita${r.visitas === 1 ? '' : 's'} del proveedor y ${f0(r.seFueron)} personas se fueron sin comprar. Conclusión: ${recs.join('; ')}.`;
+  box.hidden = false;
+}
+setInterval(() => { if (USO.activo || !$('#tab-uso').hidden) usoPanel(false); }, 400);
+usoBotones(); usoPanel(true);
 
 renderEnergy();
 // El letrero, la infografía y la nube se redibujan cuando cargan las fuentes

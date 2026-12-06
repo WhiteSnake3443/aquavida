@@ -43,6 +43,14 @@
           </div>
         </div>
         <p class="camhint" id="camHint">Arrastra: girar · Clic derecho o Shift: mover · Rueda: acercar · Doble clic: enfocar</p>
+        <!-- Indicadores sobre el 3D durante la simulación de uso -->
+        <div class="usohud" id="usoHud" hidden aria-live="off">
+          <div class="h-reloj"><b id="hReloj">8:00 a. m.</b><span id="hVel">×60</span></div>
+          <div class="h-bar"><i id="hBar"></i></div>
+          <div class="h-big"><b id="hBot">0</b><span>botellas plásticas evitadas</span></div>
+          <div class="h-row"><span>Atendidos <b id="hAt">0</b></span><span>En fila <b id="hCola">0</b></span><span>Depósito <b id="hDep">100 %</b></span></div>
+          <div class="h-estado" id="hEstado"></div>
+        </div>
         <div id="caption"><div aria-live="polite"><span class="eyebrow" id="capStep">En reposo</span><h3 id="capTitle">Pantalla de educación ambiental</h3><p id="capText"></p></div>
           <div class="presenter" id="presenter" hidden>
             <p class="prestxt" id="presTxt" aria-live="polite"></p>
@@ -99,7 +107,48 @@
         <button role="tab" data-tab="energia" aria-selected="false">Energía y ventas</button>
         <button role="tab" data-tab="presupuesto" aria-selected="false">Presupuesto</button>
         <button role="tab" data-tab="datos" aria-selected="false">Datos</button>
+        <button role="tab" data-tab="uso" aria-selected="false" class="tab-uso">Simulación de uso</button>
       </nav>
+
+      <!-- Simulación de uso: hasta 6 horas de estudiantes usando el bebedero (motor en simulacion-uso.js) -->
+      <section class="tabbody" id="tab-uso" hidden>
+        <h2>Simulación de uso en el campus</h2>
+        <p class="small muted">Simula hasta 6 horas de un día real: los estudiantes llegan sobre todo en los cambios de clase y al almuerzo, hacen fila, compran 250, 500 o 750 mL y se van. Si la fila es muy larga o el agua se acaba, algunos se van sin comprar. Cuando el depósito baja del 20 % se avisa al proveedor y su camión llega a rellenarlo.</p>
+        <form class="usoform" id="usoForm">
+          <label>Hora de inicio
+            <select id="usoInicio"><option value="7">7:00 a. m.</option><option value="8" selected>8:00 a. m.</option><option value="10">10:00 a. m.</option><option value="12">12:00 m.</option><option value="13">1:00 p. m.</option></select>
+          </label>
+          <label>Duración <output id="usoDurTxt">6 h</output>
+            <input type="range" id="usoDur" min="1" max="6" step="1" value="6">
+          </label>
+          <label>Escenario
+            <select id="usoEsc"><option value="normal">Día normal de clases</option><option value="calor">Día caluroso / de exámenes</option><option value="tranquilo">Día tranquilo</option></select>
+          </label>
+          <fieldset class="usovel"><legend>Velocidad</legend>
+            <div class="seg" id="usoVel">
+              <button type="button" data-v="10" aria-pressed="false" title="1 hora en 6 minutos">×10</button>
+              <button type="button" data-v="60" aria-pressed="true" title="1 hora en 1 minuto">×60</button>
+              <button type="button" data-v="300" aria-pressed="false" title="6 horas en 72 segundos">×300</button>
+              <button type="button" data-v="900" aria-pressed="false" title="6 horas en 24 segundos (modo rápido)">Rápido ×900</button>
+            </div>
+          </fieldset>
+          <label class="tg"><input type="checkbox" id="usoRapido"> Rellenado rápido (el proveedor llega en 5 min y la visita se anima más rápido)</label>
+          <div class="usobtns">
+            <button type="button" class="btn primary" id="usoPlay">Iniciar simulación</button>
+            <button type="button" class="btn" id="usoReset">Reiniciar</button>
+            <button type="button" class="btn" id="usoAdel" title="El proveedor llega ya, sin esperar">Adelantar proveedor</button>
+          </div>
+        </form>
+        <div class="usoprog"><div class="usobar"><i id="usoBar"></i></div><span id="usoProgTxt">Lista para iniciar</span></div>
+        <h4>Resultados en vivo</h4>
+        <div class="kpis" id="usoKpis"></div>
+        <h4>Personas cada 15 minutos y nivel del depósito</h4>
+        <canvas id="usoChart" width="640" height="220" aria-label="Gráfico de personas atendidas, que se fueron y nivel del depósito cada 15 minutos"></canvas>
+        <p class="small muted usoley"><i class="lz a"></i> Atendidos <i class="lz b"></i> Se fueron sin comprar <i class="lz c"></i> Nivel del depósito principal</p>
+        <div id="usoResumen" class="note" hidden></div>
+        <h4>Qué pasó</h4>
+        <ul class="usoev" id="usoEv"></ul>
+      </section>
 
       <section class="tabbody" id="tab-pantalla">
         <div class="scrwrap">

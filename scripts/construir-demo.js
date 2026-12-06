@@ -25,7 +25,13 @@ const noClose = (name, txt) => { if (/<\/(script|style)/i.test(txt)) throw new E
 // ---- Página del modelo 3D (va dentro de un iframe aislado, en modo puente) ----
 const m3dBody = read(path.join(PUB, 'modelo-3d.html')).match(/<body>([\s\S]*?)<\/body>/)[1].trim();
 const m3dCss = noClose('modelo.css', read(path.join(PUB, 'static', '3d', 'modelo.css')).replace(/@font-face\s*\{[^}]*\}\s*/g, ''));
-const modelo = noClose('modelo.js', read(path.join(PUB, 'static', '3d', 'modelo.js')));
+// El modelo importa el motor de la simulación de uso; en la demo (un solo archivo) se incrusta en su lugar.
+const motorUso = read(path.join(PUB, 'static', '3d', 'simulacion-uso.js')).replace(/^export\s+/gm, '');
+const importUso = /^import\s*\{[^}]*\}\s*from\s*'\.\/simulacion-uso\.js';[^\n]*\n/m;
+let modeloSrc = read(path.join(PUB, 'static', '3d', 'modelo.js'));
+if (!importUso.test(modeloSrc)) throw new Error('modelo.js no importa simulacion-uso.js como se esperaba');
+modeloSrc = modeloSrc.replace(importUso, () => `/* ---- simulacion-uso.js (incrustado) ---- */\n${motorUso}\n/* ---- fin del motor ---- */\n`);
+const modelo = noClose('modelo.js', modeloSrc);
 const three = noClose('three.min.js', read(path.join(NM, 'three', 'build', 'three.min.js')));
 let orbit = read(path.join(NM, 'three', 'examples', 'jsm', 'controls', 'OrbitControls.js'));
 orbit = orbit.replace(/import\s*\{([\s\S]*?)\}\s*from\s*'three';/, 'const {$1} = window.THREE;')

@@ -97,6 +97,26 @@ el simulador y el panel de administración muestran la misma temperatura y el es
 Los paneles del usuario y del administrador usan `publico/static/css/panel.css` (estilo hecho con UI UX Pro Max:
 blanco y azul, medidores de depósito con la línea del umbral, números animados y datos marcados «en vivo»).
 
+### Simulación de uso (pestaña «Simulación de uso» del modelo 3D)
+
+Simula hasta **6 horas** de un día en el campus con estudiantes animados que llegan, hacen fila en la plaza, llenan
+su botella en la boquilla y se van. El motor está aparte, sin gráficos, en `publico/static/3d/simulacion-uso.js`:
+
+- **Llegadas realistas**: proceso de Poisson con picos en los cambios de clase (:50 a :05), en el almuerzo (11:45–1:30)
+  y en las horas de calor; a veces llegan en grupos. Escenarios: día normal, caluroso/de exámenes y tranquilo.
+- **Uso**: 250 / 500 / 750 mL (25 / 50 / 25 %), escanear y pagar, llenado a 2 L/min; si la fila es larga algunos no se
+  forman y si esperan más de ~6 min se van.
+- **Agua**: depósito principal de 25 L y frío de 8 L. Bajo el 20 % se avisa al proveedor; su camión llega (40 min, o
+  5 min con «Rellenado rápido») y se ve la misma animación: repartidor, manguera y llenado, con el bebedero en mantenimiento.
+- **Velocidad**: ×10, ×60, ×300 o **Rápido ×900** (6 h en ~24 s). «Adelantar proveedor» para no esperar.
+- **Resultados**: botellas y plástico evitados, CO₂e, personas atendidas y que se fueron, espera, fila máxima, visitas del
+  proveedor, tiempo sin servicio, ingresos y energía; gráfico cada 15 min, registro de lo que pasó y una conclusión
+  con recomendaciones. La pantalla del dispensador muestra «Hoy en este bebedero: N botellas evitadas».
+
+**Campus y cámara**: el fondo es un campus estilizado inspirado en la UCE (Rectoría con base terracota y franja blanca,
+banderas, palmas, setos, plaza y carril de servicio). La cámara acerca hacia el puntero, se desplaza con clic derecho,
+Shift o las flechas, enfoca con doble clic y tiene vistas rápidas (Frente, Lado, Atrás, Arriba, Campus).
+
 ### Demo para compartir
 
 `npm run demo` genera `demo/aquavida-demo.html` (un solo archivo, funciona sin internet) y `demo/aquavida-demo-artifact.html`

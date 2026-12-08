@@ -88,8 +88,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.lbl:focus-visible
 .camvistas button{border:0;background:transparent;color:var(--ink-2);font:600 11.5px var(--f-body);padding:5px 9px;border-radius:7px;cursor:pointer;text-align:right;min-height:26px}
 .camvistas button:hover{background:var(--accent-soft);color:var(--ink)}
 .camvistas button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.camhint{position:absolute;right:10px;bottom:54px;margin:0;max-width:210px;padding:4px 9px;border-radius:8px;font-size:11px;color:var(--ink-2);
-  background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--line);pointer-events:none;text-align:right}
 .view-quickbar{position:absolute;right:10px;bottom:10px;z-index:5;display:flex;align-items:center;gap:6px}
 .vbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 11px;border-radius:10px;border:1px solid var(--line);
   background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(6px);color:var(--ink);font:600 12.5px var(--f-body);
@@ -101,8 +99,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.lbl:focus-visible
 .vbtn .ic-lbl-off,.vbtn .ic-eye-off{display:none}
 .vbtn[aria-pressed="true"] .ic-lbl-on,.vbtn[aria-pressed="true"] .ic-eye-open{display:none}
 .vbtn[aria-pressed="true"] .ic-lbl-off,.vbtn[aria-pressed="true"] .ic-eye-off{display:block}
-#view.hud-hidden #steps,#view.hud-hidden .viewtools,#view.hud-hidden #caption,#view.hud-hidden .camhint,#view.hud-hidden .usohud{display:none!important}
-@media (max-width:720px){.camhint{display:none}#caption{bottom:54px;max-width:calc(100% - 20px)}}
+#view.hud-hidden #steps,#view.hud-hidden .viewtools,#view.hud-hidden #caption,#view.hud-hidden .usohud{display:none!important}
+@media (max-width:720px){#caption{bottom:54px;max-width:calc(100% - 20px)}}
 @media (prefers-reduced-motion:reduce){.vbtn{transition:none}}
 .pwr{padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid var(--line);font-size:12px;text-align:right}
 .pwr b{display:block;font:500 18px var(--f-mono);color:var(--ink)}

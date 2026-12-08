@@ -230,7 +230,8 @@ function createApp() {
   // Recargas de saldo
   api.post('/recargas', ...auth, S.requireRecentAuth, limiter(10 * 60e3, 10, 'Demasiadas recargas seguidas. Espera unos minutos.', true), async (req, res) => {
     const uid = req.user.id;
-    const amount = Number(req.body?.amount_cents); const cardId = Number(req.body?.card_id); const idem = String(req.body?.idem || '');
+    // El monto debe llegar como número entero (no se convierte texto: "5000" se rechaza)
+    const amount = typeof req.body?.amount_cents === 'number' ? req.body.amount_cents : NaN; const cardId = Number(req.body?.card_id); const idem = String(req.body?.idem || '');
     if (!Number.isInteger(amount) || amount % 100 !== 0 || amount < cfg.RECHARGE_MIN || amount > cfg.RECHARGE_MAX) {
       return bad(res, `El monto debe estar entre RD$${cfg.RECHARGE_MIN / 100} y RD$${(cfg.RECHARGE_MAX / 100).toLocaleString('es-DO')}, en pesos enteros.`);
     }
@@ -239,7 +240,8 @@ function createApp() {
     if (!card) return bad(res, 'Elige una tarjeta guardada.', 404);
     const prev = db.q('SELECT * FROM recharges WHERE user_id=? AND idem_key=?').get(uid, idem);
     if (prev) return res.json({ status: prev.status, reason: REASONS[prev.reason] || null, balance_cents: req.user.balance_cents });
-    const day = db.q("SELECT COALESCE(SUM(amount_cents),0) AS s FROM recharges WHERE user_id=? AND status='aprobada' AND created_at > ?").get(uid, Date.now() - 864e5).s;
+    // Cuentan las aprobadas y las que están en proceso: así varias recargas simultáneas no pueden pasar juntas el límite.
+    const day = db.q("SELECT COALESCE(SUM(amount_cents),0) AS s FROM recharges WHERE user_id=? AND status IN ('aprobada','procesando') AND created_at > ?").get(uid, Date.now() - 864e5).s;
     if (day + amount > cfg.RECHARGE_DAILY_MAX) return bad(res, `Límite de recargas: RD$${(cfg.RECHARGE_DAILY_MAX / 100).toLocaleString('es-DO')} cada 24 horas.`, 422);
 
     let rid;
@@ -374,12 +376,15 @@ function createApp() {
 
   // Simulador (pantalla pública del dispensador; no expone datos de usuarios)
   const qrCache = new Map();
-  api.get('/simulador/dispensadores', (req, res) => {
+  // La pantalla simulada exige sesión. En producción el código de vinculación sólo se ve en la pantalla física
+  // del dispensador: esta API no lo entrega fuera del modo demostración (evita vincular a distancia).
+  api.get('/simulador/dispensadores', S.requireAuth, (req, res) => {
     res.json({ dispensadores: disp.list().map((id) => { const d = disp.dispenserInfo(id); return { id: d.id, name: d.name, location: d.location }; }) });
   });
-  api.get('/simulador/dispensadores/:id', async (req, res) => {
+  api.get('/simulador/dispensadores/:id', S.requireAuth, async (req, res) => {
     const info = disp.screenInfo(String(req.params.id));
     if (!info) return bad(res, 'Dispensador no encontrado.', 404);
+    if (!cfg.DEMO_MODE) info.code = null;
     let qr = null, link = null;
     if (info.code) {
       link = `${cfg.APP_ORIGIN}/app#dispensar/${info.code}`;

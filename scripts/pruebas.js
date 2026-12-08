@@ -130,8 +130,9 @@ const csFrom = (url) => new URL(url).searchParams.get('cs');
   ok(dec.data?.status === 'rechazada' && dec.data.balance_cents === lowBal0, 'Tarjeta rechazada por el banco no suma saldo');
 
   console.log('\nDispensar');
-  const scr1 = await (await fetch(`${BASE}/api/simulador/dispensadores/AV-01`)).json();
-  const scr2 = await (await fetch(`${BASE}/api/simulador/dispensadores/AV-02`)).json();
+  ok((await new Client().req('GET', '/api/simulador/dispensadores/AV-01')).status === 401, 'La pantalla del dispensador (con su código) exige sesión');
+  const scr1 = (await a.req('GET', '/api/simulador/dispensadores/AV-01')).data;
+  const scr2 = (await a.req('GET', '/api/simulador/dispensadores/AV-02')).data;
   if (!scr1.code || !scr2.code) { ok(false, 'Los dispensadores están disponibles', `AV-01: ${scr1.state}, AV-02: ${scr2.state}`); }
   else {
     ok(!JSON.stringify(scr1).includes('@'), 'La pantalla pública no expone datos de usuarios');

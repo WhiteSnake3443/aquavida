@@ -2114,7 +2114,7 @@ controls.addEventListener('start', () => { camGoal = null; });
 // "Reducir movimiento" del sistema: se escucha en vivo (no sólo al cargar).
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 let noMotion = RM.matches, guideTouched = false;
-const UI = { guide: !noMotion, wires: true, labels: true, panels: true, cold: true, explode: false };
+const UI = { guide: !noMotion, wires: true, labels: true, panels: true, cold: true, explode: false, hud: true };
 $('#tgGuide').checked = UI.guide;
 RM.addEventListener('change', e => {
   noMotion = e.matches;
@@ -2486,7 +2486,30 @@ $('#tgGuide').addEventListener('change', e => { guideTouched = true; UI.guide = 
 $('#tgExplode').addEventListener('change', e => { UI.explode = e.target.checked; if (UI.explode) { const g = UI.guide; UI.guide = true; camTo('general'); UI.guide = g; } });
 $('#tgPanels').addEventListener('change', e => { UI.panels = e.target.checked; });
 $('#tgWires').addEventListener('change', e => { UI.wires = e.target.checked; });
-$('#tgLabels').addEventListener('change', e => { UI.labels = e.target.checked; });
+function syncLabelsUI() {
+  const tg = $('#tgLabels'); if (tg) tg.checked = UI.labels;
+  const btn = $('#btnLabels');
+  if (btn) {
+    const hidden = !UI.labels;
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.title = hidden ? 'Mostrar los nombres de los componentes' : 'Ocultar los nombres de los componentes';
+    const txt = $('#btnLabelsTxt'); if (txt) txt.textContent = hidden ? 'Mostrar nombres' : 'Ocultar nombres';
+  }
+}
+function syncHudUI() {
+  const hidden = !UI.hud;
+  view.classList.toggle('hud-hidden', hidden);
+  const btn = $('#btnHud');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(hidden));
+    btn.setAttribute('aria-label', hidden ? 'Mostrar vistas e información del visor' : 'Ocultar vistas e información del visor');
+    btn.title = hidden ? 'Mostrar vistas rápidas, pasos e información del visor' : 'Ocultar vistas rápidas, pasos e información en vivo';
+  }
+}
+$('#tgLabels').addEventListener('change', e => { UI.labels = e.target.checked; syncLabelsUI(); });
+if ($('#btnLabels')) $('#btnLabels').addEventListener('click', () => { UI.labels = !UI.labels; syncLabelsUI(); });
+if ($('#btnHud')) $('#btnHud').addEventListener('click', () => { UI.hud = !UI.hud; syncHudUI(); });
+syncLabelsUI(); syncHudUI();
 $('#tgCold').addEventListener('change', e => {
   UI.cold = e.target.checked;
   if (!UI.cold) S.active.compresor = false;

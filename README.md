@@ -127,7 +127,8 @@ Shift o las flechas, enfoca con doble clic y tiene vistas rápidas (Frente, Lado
 
 | Comando | Qué hace |
 |---|---|
-| `npm run probar` | Ejecuta 66 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
+| `npm run probar` | Ejecuta 67 pruebas automáticas de funcionamiento y seguridad (con el servidor encendido) |
+| `npm run seguridad` | Prueba de ciberseguridad: 54 ataques simulados (cabeceras, sesiones, CSRF, acceso, pagos, bóveda, demo). Guarda `seguridad-resultados.json`. Después usa `npm run reiniciar` |
 | `npm run reiniciar` | Borra los datos de prueba; al hacer `npm start` se crean de nuevo |
 
 Variables opcionales: `PORT` (3000), `VAULT_PORT` (4100), `SIM_VELOCIDAD` (1 = 2 L/min reales; 4 = cuatro veces más rápido),

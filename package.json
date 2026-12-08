@@ -8,7 +8,8 @@
     "start": "node server.js",
     "reiniciar": "node scripts/reiniciar.js",
     "probar": "node scripts/pruebas.js",
-    "demo": "node scripts/construir-demo.js"
+    "demo": "node scripts/construir-demo.js",
+    "seguridad": "node scripts/prueba-seguridad.mjs"
   },
   "engines": {
     "node": ">=22.13"
